@@ -29,7 +29,11 @@ export default defineEventHandler(async (event) => {
   if (method !== 'GET' && method !== 'HEAD') {
     const contentType = getHeader(event, 'content-type') || ''
     if (contentType.includes('multipart/form-data')) {
-      body = await readMultipartFormData(event)
+      // 不要用 readMultipartFormData 解析后再发：解析结果是对象数组，
+      // $fetch 会把它序列化成 JSON，而原 content-type 仍是 multipart，
+      // 后端 Spring 会报 Required part 'file' is not present。
+      // 直接转发原始字节流，保留原 boundary。
+      body = await readRawBody(event, false)
     } else {
       body = await readRawBody(event)
     }

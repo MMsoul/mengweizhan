@@ -83,6 +83,38 @@ export function unpackList<T>(data: any): { items: T[]; total: number } {
   return { items: Array.isArray(items) ? items : [], total: data.total ?? items.length ?? 0 }
 }
 
+/**
+ * 后端（生产 jar 实测）返回 snake_case 字段（title、blog_sort_uid、click_count、
+ * create_time……），而前端模板统一用 camelCase（blogTitle、blogSortUid……）。
+ * 原站前端在客户端做过同样的转换，重建时漏了，导致 SSR 标题/摘要全空。
+ * 这里把所有响应递归转换：保留原 key 的同时补 camelCase key（双 key 兼容），
+ * 特例 tag_uids（逗号字符串）另外补 tagUid。
+ */
+function toCamelKey(key: string): string {
+  return key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase())
+}
+
+export function normalizeKeys(value: any): any {
+  if (Array.isArray(value)) return value.map(normalizeKeys)
+  if (value && typeof value === 'object') {
+    const out: Record<string, any> = {}
+    for (const [k, v] of Object.entries(value)) {
+      const nv = normalizeKeys(v)
+      out[k] = nv
+      const ck = toCamelKey(k)
+      if (ck !== k) out[ck] = nv
+      if (k === 'tag_uids') out.tagUid = v
+      // 后端 DTO 字段名与前端命名不是单纯的下划线/驼峰之别，而是改名：
+      // title→blogTitle、summary→blogSummary、content→blogContent
+      if (k === 'title') out.blogTitle = v
+      if (k === 'summary') out.blogSummary = v
+      if (k === 'content') out.blogContent = v
+    }
+    return out
+  }
+  return value
+}
+
 export function useApi() {
   const config = useRuntimeConfig()
   const base = config.public.apiBase as string
@@ -96,12 +128,13 @@ export function useApi() {
     if (opts.body && !(opts.body instanceof FormData)) headers['Content-Type'] = 'application/json'
     // 浏览器端走同源 Nitro 代理 /api/*；SSR 端直接调后端基地址。
     const url = import.meta.client ? `/api${path}` : `${base}/api${path}`
-    return await $fetch<T>(url, {
+    const res = await $fetch<T>(url, {
       method: opts.method || 'GET',
       headers,
       query: opts.query,
       body: opts.body,
     })
+    return normalizeKeys(res) as T
   }
 
   return {

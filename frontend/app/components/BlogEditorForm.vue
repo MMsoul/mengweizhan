@@ -130,7 +130,7 @@ async function submit(status: number) {
       summary: form.summary,
       content,
       blog_sort_uid: form.blogSortUid || undefined,
-      tag_uids: form.tagUid ? [form.tagUid] : [],
+      tag_uids: form.tagUid || '',
       file_uid: form.fileUid || undefined,
       status,
       is_publish: status,
