@@ -73,3 +73,22 @@ Node >= 20。生产部署与原站一致：`node .output/server/index.mjs`（容
 `:root` 变量见 `app/assets/css/main.css`：深蓝夜空 `#0a1628/#0b1e33/#10294d`、
 品牌蓝 `#2563eb`、墨色 `#1a1a2e`、圆角 12px、最大宽 1400px、文章页 1060px、
 正文 16.5px/行高 1.9、h2 衬线 24px、代码块深蓝底 `#12283e`。
+
+## 样式与 SEO 回归修复（2026-12-02，提交 6ac7f2e0）
+
+对照生产站逐项修复并在测试环境验证通过：
+
+- 星空背景：body 深蓝渐变 fixed + 固定 `.sky` 层（星星 + 三处光晕），“星空开/关”
+  切 `body.sky-off`（浅灰底 + 隐藏星空层 + 顶栏变白）。
+- 首页 Hero：极光 + 星星 + 雨滴 canvas（`HeroBanner.vue`，减弱动效时不画）
+  + 大标题 + 口号 + 统计 + 波浪 SVG；统计与侧栏站长卡共用一次 size=200 的聚合请求。
+- 顶栏：毛玻璃 sticky + logo 图 + 口号 + emoji 胶囊导航（首页/专栏/分类/问答）
+  + 头部搜索（跳 `/?keyword=`）+“登录 / 注册”+ 汉堡菜单 + 滚动变深。
+- 页脚：深蓝底 + 页脚导航 + 备案前缀；首页三列竖排卡片（封面字母字形 cov-0..5）、
+  “发现 / 共 N 篇”区头、作者排行侧栏；文章页衬线 h1 32px、字数显示、目录带节数（移动端）。
+- SEO：首页标题恢复后缀、`html lang="zh-CN"`、全站 canonical（`app.vue` 按路由拼
+  siteUrl）、文章页 `useSeoMeta`（正文前 150 字 description + OG，有封面补 og:image）、
+  sitemap 分页拉全部已发布文章。验证见 `../test-report/STYLE-SEO-COMPARE.md` 第七节。
+
+注意：作者排行/点击排行/Hero 统计后端没有聚合接口，用一次 size=200 的列表请求汇总；
+站内现有 157 篇够用，超过 200 篇后需改后端聚合接口。
