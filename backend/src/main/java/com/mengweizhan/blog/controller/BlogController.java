@@ -1,0 +1,47 @@
+/*
+ * Decompiled with CFR 0.152.
+ * 
+ * Could not load the following classes:
+ *  com.mengweizhan.blog.controller.BlogController
+ *  com.mengweizhan.blog.dto.BlogDetail
+ *  com.mengweizhan.blog.dto.BlogListItem
+ *  com.mengweizhan.blog.dto.PageResponse
+ *  com.mengweizhan.blog.service.BlogService
+ *  org.springframework.web.bind.annotation.GetMapping
+ *  org.springframework.web.bind.annotation.PathVariable
+ *  org.springframework.web.bind.annotation.RequestMapping
+ *  org.springframework.web.bind.annotation.RequestParam
+ *  org.springframework.web.bind.annotation.RestController
+ */
+package com.mengweizhan.blog.controller;
+
+import com.mengweizhan.blog.dto.BlogDetail;
+import com.mengweizhan.blog.dto.BlogListItem;
+import com.mengweizhan.blog.dto.PageResponse;
+import com.mengweizhan.blog.service.BlogService;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping(value={"/api/blogs"})
+public class BlogController {
+    private final BlogService blogs;
+
+    public BlogController(BlogService blogs) {
+        this.blogs = blogs;
+    }
+
+    @GetMapping
+    public PageResponse<BlogListItem> list(@RequestParam(required=false) String sortUid, @RequestParam(required=false) String tagUid, @RequestParam(defaultValue="1") int page, @RequestParam(defaultValue="15") int size, @RequestParam(defaultValue="1") int status) {
+        return this.blogs.listBlogs(sortUid, tagUid, page, size, status);
+    }
+
+    @GetMapping(value={"/{oid}"})
+    public BlogDetail detail(@PathVariable int oid) {
+        return this.blogs.getBlog(oid);
+    }
+}
+
