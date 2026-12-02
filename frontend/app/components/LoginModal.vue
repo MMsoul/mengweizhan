@@ -1,15 +1,24 @@
 <template>
-  <div class="modal-backdrop" @click.self="$emit('close')">
-    <div class="modal">
-      <h2>登录梦伟栈</h2>
-      <div v-if="error" class="error-box" style="margin-bottom:12px">{{ error }}</div>
-      <div class="form-row"><label>用户名</label><input v-model="username" placeholder="用户名" @keyup.enter="submit"></div>
-      <div class="form-row"><label>密码</label><input v-model="password" type="password" placeholder="密码" @keyup.enter="submit"></div>
-      <button class="btn" :disabled="loading" @click="submit">{{ loading ? '登录中…' : '登录' }}</button>
-      <button class="btn btn-ghost" style="margin-left:8px" @click="$emit('close')">取消</button>
-      <p class="muted" style="font-size:13px;margin-top:14px">注册暂未开放。旧版口令账号首次登录会提示重置密码。</p>
-    </div>
-  </div>
+  <Teleport to="body">
+    <Transition name="modal-fade">
+      <div v-if="show" class="modal-mask" role="dialog" aria-modal="true" aria-label="登录" @click.self="close">
+        <div class="modal-card login-modal">
+          <button class="modal-close" type="button" aria-label="关闭" @click="close">×</button>
+          <img class="login-modal-logo" src="/logo.png" alt="梦伟栈" width="56" height="56">
+          <h2 class="login-modal-title">登录梦伟栈</h2>
+          <p class="login-modal-sub">登录你的梦伟栈账号，发表评论、参与问答、管理个人资料。暂未开放注册，如需账号请联系站长。</p>
+          <form @submit.prevent="submit">
+            <label for="modal-username">用户名</label>
+            <input id="modal-username" ref="userInput" v-model="username" type="text" autocomplete="username" required>
+            <label for="modal-password">密码</label>
+            <input id="modal-password" v-model="password" type="password" autocomplete="current-password" required>
+            <p><button class="btn primary login-modal-submit" type="submit" :disabled="loading">{{ loading ? '登录中…' : '登录' }}</button></p>
+          </form>
+          <p v-if="error" class="error-box" role="alert" style="margin-top:12px">{{ error }}</p>
+        </div>
+      </div>
+    </Transition>
+  </Teleport>
 </template>
 
 <script setup lang="ts">
@@ -20,6 +29,10 @@ const username = ref('')
 const password = ref('')
 const loading = ref(false)
 const error = ref('')
+const show = ref(false)
+const userInput = ref<HTMLInputElement | null>(null)
+function close() { emit('close') }
+function onKeydown(e: KeyboardEvent) { if (e.key === 'Escape') close() }
 async function submit() {
   if (!username.value || !password.value) { error.value = '请输入用户名和密码'; return }
   loading.value = true
@@ -33,4 +46,14 @@ async function submit() {
     error.value = msg === 'PASSWORD_RESET_REQUIRED' ? '该账号是旧版口令，首次登录需要重置密码，请联系管理员重置。' : msg
   } finally { loading.value = false }
 }
+onMounted(() => {
+  show.value = true
+  document.body.classList.add('modal-open')
+  document.addEventListener('keydown', onKeydown)
+  nextTick(() => userInput.value?.focus())
+})
+onBeforeUnmount(() => {
+  document.body.classList.remove('modal-open')
+  document.removeEventListener('keydown', onKeydown)
+})
 </script>

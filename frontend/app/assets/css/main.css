@@ -404,9 +404,26 @@ footer.site .beian { color: #fff9; font-size: 12.5px; }
 .table { width: 100%; border-collapse: collapse; background: #fff; border-radius: var(--radius); overflow: hidden; }
 .table th, .table td { border-bottom: 1px solid var(--line); padding: 10px 12px; text-align: left; font-size: 14px; }
 .table th { background: #f8fafc; }
-.modal-backdrop { position: fixed; inset: 0; background: #0a1628aa; display: flex; align-items: center; justify-content: center; z-index: 100; }
-.modal { background: #fff; border-radius: var(--radius); padding: 24px; width: min(420px, 92vw); box-shadow: var(--shadow-lg); }
-.modal h2 { margin: 0 0 16px; font-size: 19px; }
+/* ---- 登录/改密码弹窗（生产站原样：Teleport 到 body + 玻璃拟态） ---- */
+.modal-mask { z-index: 100; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); background: #040c1c8c; justify-content: center; align-items: center; padding: 20px; display: flex; position: fixed; inset: 0; }
+.login-modal { -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5); background: #fffc; border: 1px solid #ffffffa6; border-radius: 20px; width: calc(min(420px, 100vw - 32px)); padding: 30px 30px 26px; position: relative; box-shadow: 0 24px 60px #02081773; }
+body.sky-off .login-modal { background: #fffffff0; }
+.modal-close { border: 1px solid var(--line); width: 32px; height: 32px; color: var(--muted); cursor: pointer; background: #ffffffa6; border-radius: 50%; font-size: 18px; line-height: 1; position: absolute; top: 12px; right: 12px; }
+.modal-close:hover { color: var(--ink); background: #fff; }
+.login-modal-logo { -o-object-fit: cover; object-fit: cover; background: #fff; border-radius: 14px; width: 56px; height: 56px; margin: 0 auto 10px; display: block; box-shadow: 0 6px 18px #0208172e; }
+.login-modal-title { font-family: var(--serif); text-align: center; margin: 0 0 8px; font-size: 24px; }
+.login-modal-sub { color: var(--muted); text-align: center; margin: 0 0 6px; font-size: 13.5px; line-height: 1.7; }
+.login-modal form label { margin: 14px 0 5px; font-size: 14px; font-weight: 600; display: block; }
+.login-modal form input[type=text], .login-modal form input[type=password] { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: #ffffffeb; font: inherit; }
+.login-modal-submit { width: 100%; margin-top: 6px; }
+.modal-fade-enter-active, .modal-fade-leave-active { transition: opacity .18s; }
+.modal-fade-enter-active .login-modal, .modal-fade-leave-active .login-modal { transition: transform .18s, opacity .18s; }
+.modal-fade-enter-from, .modal-fade-leave-to { opacity: 0; }
+.modal-fade-enter-from .login-modal, .modal-fade-leave-to .login-modal { opacity: 0; transform: translateY(10px) scale(.98); }
+body.modal-open { overflow: hidden; }
+@media (width <= 480px) { .login-modal { border-radius: 16px; padding: 24px 20px 20px; } }
+.btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+.btn.primary:hover { color: #fff; background: #1d4ed8; }
 
 /* ---- 编辑器 ---- */
 .editor-toolbar { display: flex; gap: 6px; flex-wrap: wrap; padding: 10px; border: 1px solid var(--line); border-bottom: 0; border-radius: 8px 8px 0 0; background: #f8fafc; }
