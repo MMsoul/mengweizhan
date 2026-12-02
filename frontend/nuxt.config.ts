@@ -1,13 +1,21 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
+const siteUrl = process.env.NUXT_PUBLIC_SITE_URL || 'https://www.mengweizhan.com'
+
 export default defineNuxtConfig({
   compatibilityDate: '2025-11-17',
   app: {
     head: {
-      title: '梦伟栈',
+      title: '梦伟栈 - 共同学习，乐于分享，拥抱开源',
+      htmlAttrs: { lang: 'zh-CN' },
       meta: [
         { charset: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-        { name: 'description', content: '梦伟栈 — 共同学习，乐于分享，拥抱开源。专注技术分享：Java 后端、MySQL、Redis 面试系列，AI 编程工具与建站手记。' },
+        { name: 'description', content: '梦伟栈 - 共同学习，乐于分享，拥抱开源。Java 后端、MySQL、Redis、面试学习与 AI 工具分享。' },
+        { property: 'og:site_name', content: '梦伟栈' },
+        { property: 'og:type', content: 'website' },
+        { property: 'og:title', content: '梦伟栈 - 共同学习，乐于分享，拥抱开源' },
+        { property: 'og:description', content: '梦伟栈 - 共同学习，乐于分享，拥抱开源。Java 后端、MySQL、Redis、面试学习与 AI 工具分享。' },
+        { property: 'og:url', content: `${siteUrl}/` },
       ],
       link: [{ rel: 'icon', type: 'image/x-icon', href: '/favicon.ico' }],
     },

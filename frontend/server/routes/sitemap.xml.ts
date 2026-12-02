@@ -1,17 +1,26 @@
 /**
- * sitemap.xml 由 Nitro 直出：固定页 + 最近 100 篇已发布文章。
+ * sitemap.xml 由 Nitro 直出：固定页 + 全部已发布文章（分页拉取，不设 100 篇上限）。
  */
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig()
   const apiBase = (config.public.apiBase as string) || 'http://127.0.0.1:18080'
   const siteUrl = (config.public.siteUrl as string) || 'https://www.mengweizhan.com'
   const fixed = ['/', '/subject', '/sort', '/question']
-  let urls = fixed.map(p => ({ loc: `${siteUrl}${p}`, lastmod: new Date().toISOString().slice(0, 10) }))
+  const urls = fixed.map(p => ({ loc: `${siteUrl}${p}`, lastmod: new Date().toISOString().slice(0, 10) }))
   try {
-    const data: any = await $fetch(`${apiBase}/api/blogs`, { query: { status: 1, page: 1, size: 100 } })
-    const items = data?.items ?? data?.records ?? data?.list ?? []
-    for (const b of items) {
-      urls.push({ loc: `${siteUrl}/info/${b.oid}`, lastmod: (b.updateTime || b.createTime || '').slice(0, 10) || new Date().toISOString().slice(0, 10) })
+    // 分页拉全部已发布文章；每页 100，上限 50 页（5000 篇）防死循环
+    const seen = new Set<string>()
+    for (let page = 1; page <= 50; page++) {
+      const data: any = await $fetch(`${apiBase}/api/blogs`, { query: { status: 1, page, size: 100 } })
+      const items = data?.items ?? data?.records ?? data?.list ?? []
+      if (!items.length) break
+      for (const b of items) {
+        const loc = `${siteUrl}/info/${b.oid}`
+        if (seen.has(loc)) continue
+        seen.add(loc)
+        urls.push({ loc, lastmod: (b.updateTime || b.createTime || '').slice(0, 10) || new Date().toISOString().slice(0, 10) })
+      }
+      if (items.length < 100) break
     }
   } catch { /* 后端不可用时只出固定页 */ }
   setHeader(event, 'content-type', 'application/xml')

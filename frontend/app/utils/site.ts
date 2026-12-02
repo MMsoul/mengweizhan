@@ -16,6 +16,15 @@ export function readingMinutes(html: string): number {
   return Math.max(1, Math.round(text.length / 400))
 }
 
+/** 正文去标签后的字数（生产站文章 meta 的“约 X 字”） */
+export function wordCount(html: string): number {
+  return html.replace(/<[^>]*>/g, '').replace(/\s+/g, '').length
+}
+
+export function formatWordCount(n: number): string {
+  return n.toLocaleString('en-US')
+}
+
 export function stripHtml(html: string): string {
   return html.replace(/<[^>]*>/g, '').trim()
 }

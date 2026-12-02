@@ -1,20 +1,26 @@
 <template>
-  <div>
+  <div class="wrap">
     <div class="read-progress" :style="{ width: progress + '%' }" />
     <div class="article-page">
       <div v-if="error" class="error-box">{{ error }}</div>
       <template v-else-if="blog">
         <div class="article-head">
+          <NuxtLink v-if="sortName" to="/sort" class="article-kicker">{{ sortName }}</NuxtLink>
           <h1>{{ blog.blogTitle }}</h1>
           <div class="article-meta">
-            <span>{{ blog.author || '伟伟' }}</span>
             <span>{{ formatDate(blog.createTime) }}</span>
-            <span>阅读 {{ blog.clickCount ?? 0 }}</span>
-            <span>评论 {{ blog.commentCount ?? 0 }}</span>
-            <span v-if="sortName">{{ sortName }}</span>
-            <span>约 {{ minutes }} 分钟</span>
+            <span>阅读 <b>{{ blog.clickCount ?? 0 }}</b></span>
+            <span>约 {{ wordCountText }} 字 · {{ minutes }} 分钟读完</span>
           </div>
         </div>
+        <details v-if="toc.length" class="toc-mobile">
+          <summary>本页目录（{{ toc.length }} 节）</summary>
+          <ul>
+            <li v-for="t in toc" :key="t.id" :class="t.level === 3 ? 'l3' : 'l2'">
+              <a :href="`#${t.id}`">{{ t.text }}</a>
+            </li>
+          </ul>
+        </details>
         <div class="article-layout">
           <div>
             <ArticleBlocks :blocks="blocks" :full-minutes="minutes" />
@@ -36,12 +42,16 @@
             </section>
             <section v-if="related.length" style="margin-top:32px">
               <h2 style="font-size:20px">相关文章</h2>
-              <BlogCard v-for="b in related" :key="b.oid" :blog="b" :sort-name="sortName" />
+              <BlogCard v-for="b in related" :key="b.oid" :blog="b" :sort-name="sortName" layout="row" />
             </section>
           </div>
-          <aside class="toc">
-            <h3 style="font-size:14px;margin:0 0 8px">本页目录</h3>
-            <a v-for="t in toc" :key="t.id" :href="`#${t.id}`" :style="{ paddingLeft: t.level === 3 ? '14px' : '0' }">{{ t.text }}</a>
+          <aside class="toc" aria-label="本页目录">
+            <h3>本页目录</h3>
+            <ul>
+              <li v-for="t in toc" :key="t.id" :class="t.level === 3 ? 'l3' : 'l2'">
+                <a :href="`#${t.id}`">{{ t.text }}</a>
+              </li>
+            </ul>
           </aside>
         </div>
       </template>
@@ -54,7 +64,8 @@
 import type { BlogDetail, CommentView } from '~/composables/useApi'
 import { isLoggedIn, unpackList, useApi } from '~/composables/useApi'
 import { parseBlocksHtml, tocFromBlocks } from '~/utils/contentBlocks'
-import { formatDate, readingMinutes } from '~/utils/site'
+import { resolveCover } from '~/utils/covers'
+import { formatDate, formatWordCount, readingMinutes, stripHtml, wordCount } from '~/utils/site'
 
 const route = useRoute()
 const { get, post } = useApi()
@@ -72,12 +83,27 @@ const commentText = ref('')
 const blocks = computed(() => blog.value ? parseBlocksHtml(blog.value.blogContent || '') : [])
 const toc = computed(() => tocFromBlocks(blocks.value))
 const minutes = computed(() => blog.value ? readingMinutes(blog.value.blogContent || '') : 1)
+const wordCountText = computed(() => blog.value ? formatWordCount(wordCount(blog.value.blogContent || '')) : '0')
 const sortName = ref('')
 
 try {
   const data = await get<BlogDetail>(`/blogs/${oid}`)
   blog.value = data
-  useHead({ title: `${data.blogTitle} - 梦伟栈` })
+  // 文章页独立 SEO：标题 + 正文前 ~150 字摘要 + OG（生产站原样）
+  const config = useRuntimeConfig()
+  const site = String(config.public.siteUrl || 'https://www.mengweizhan.com').replace(/\/$/, '')
+  const plain = stripHtml(data.blogContent || '').replace(/\s+/g, ' ').trim()
+  const desc = plain.slice(0, 150)
+  const cover = resolveCover(data)
+  useSeoMeta({
+    title: `${data.blogTitle} - 梦伟栈`,
+    description: desc,
+    ogTitle: `${data.blogTitle} - 梦伟栈`,
+    ogDescription: desc,
+    ogType: 'article',
+    ogUrl: `${site}/info/${oid}`,
+    ...(cover ? { ogImage: cover.startsWith('http') ? cover : `${site}${cover}` } : {}),
+  })
 } catch (e: any) {
   error.value = e?.status === 404 ? '没有找到这篇文章' : '这篇文章暂时加载不出来：' + (e?.data?.message || e?.message || '后端服务不可用')
 }
