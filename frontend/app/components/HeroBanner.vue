@@ -24,45 +24,55 @@ defineProps<{ articleCount: number; readCount: number; questionCount: number }>(
 const rainRef = ref<HTMLCanvasElement | null>(null)
 
 onMounted(() => {
-  // 减弱动效偏好时不画雨（CSS 也会把 canvas 藏掉）
+  // 生产站原样：矩阵字符雨（蓝色等宽字符逐列下落，带拖尾淡化）
+  // 参数全部照原站：列宽 22px、字号 14px、字符集 01<>/#{}[]$%&@abcdef、
+  // 字符色 rgba(147,197,253,.5)、拖尾 rgba(10,22,40,.14)、节流 66ms、DPR 上限 1.5
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
   const canvas = rainRef.value
   if (!canvas) return
   const ctx = canvas.getContext('2d')
   if (!ctx) return
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
+  const colW = 22 * dpr
+  const fontPx = 14 * dpr
+  const chars = '01<>/#{}[]$%&@abcdef'
+  let cols = 0
+  let drops: number[] = []
   let raf = 0
-  let drops: { x: number; y: number; len: number; speed: number; opacity: number }[] = []
+  let last = 0
+  let visible = true
+  let observer: IntersectionObserver | null = null
   const resize = () => {
     const rect = canvas.getBoundingClientRect()
-    canvas.width = Math.max(1, Math.floor(rect.width))
-    canvas.height = Math.max(1, Math.floor(rect.height))
-    drops = Array.from({ length: 70 }, () => ({
-      x: Math.random() * canvas.width,
-      y: Math.random() * canvas.height,
-      len: 10 + Math.random() * 14,
-      speed: 3 + Math.random() * 4,
-      opacity: 0.15 + Math.random() * 0.35,
-    }))
-  }
-  const tick = () => {
-    ctx.clearRect(0, 0, canvas.width, canvas.height)
-    ctx.lineWidth = 1
-    for (const d of drops) {
-      ctx.strokeStyle = `rgba(255,255,255,${d.opacity})`
-      ctx.beginPath()
-      ctx.moveTo(d.x, d.y)
-      ctx.lineTo(d.x - 2, d.y + d.len)
-      ctx.stroke()
-      d.y += d.speed
-      d.x -= 0.6
-      if (d.y > canvas.height) { d.y = -d.len; d.x = Math.random() * (canvas.width + 40) }
-      if (d.x < -10) d.x = canvas.width + 10
-    }
-    raf = requestAnimationFrame(tick)
+    canvas.width = Math.max(1, Math.floor(rect.width * dpr))
+    canvas.height = Math.max(1, Math.floor(rect.height * dpr))
+    cols = Math.ceil(canvas.width / colW)
+    drops = Array.from({ length: cols }, () => Math.floor(Math.random() * -40))
   }
   resize()
-  tick()
-  window.addEventListener('resize', resize)
-  onUnmounted(() => { cancelAnimationFrame(raf); window.removeEventListener('resize', resize) })
+  const onResize = () => resize()
+  window.addEventListener('resize', onResize)
+  const frame = (now: number) => {
+    raf = requestAnimationFrame(frame)
+    if (!visible || document.hidden || now - last < 66) return
+    last = now
+    ctx.fillStyle = 'rgba(10, 22, 40, 0.14)'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.font = `${fontPx}px monospace`
+    ctx.fillStyle = 'rgba(147, 197, 253, 0.5)'
+    for (let n = 0; n < cols; n++) {
+      ctx.fillText(chars[Math.floor(Math.random() * 20)], n * colW, drops[n] * fontPx)
+      if (drops[n] * fontPx > canvas.height && Math.random() > 0.975) drops[n] = Math.floor(Math.random() * -20)
+      drops[n]++
+    }
+  }
+  observer = new IntersectionObserver((entries) => { visible = entries[0]?.isIntersecting ?? true })
+  observer.observe(canvas)
+  raf = requestAnimationFrame(frame)
+  onUnmounted(() => {
+    cancelAnimationFrame(raf)
+    observer?.disconnect()
+    window.removeEventListener('resize', onResize)
+  })
 })
 </script>

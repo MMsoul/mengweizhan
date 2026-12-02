@@ -63,6 +63,7 @@ const userName = ref('')
 
 function toggleSky() {
   skyOff.value = !skyOff.value
+  localStorage.setItem('mwz_sky', skyOff.value ? 'off' : 'on')
   document.body.classList.toggle('sky-off', skyOff.value)
 }
 function submitSearch() {
@@ -71,7 +72,10 @@ function submitSearch() {
 }
 onMounted(() => {
   loggedIn.value = isLoggedIn()
-  const onScroll = () => { scrolled.value = window.scrollY > 8 }
+  // 生产站原样：星空默认开，只有 localStorage mwz_sky === 'off' 时才关
+  skyOff.value = localStorage.getItem('mwz_sky') === 'off'
+  document.body.classList.toggle('sky-off', skyOff.value)
+  const onScroll = () => { scrolled.value = window.scrollY > 12 }
   onScroll()
   window.addEventListener('scroll', onScroll, { passive: true })
   onUnmounted(() => window.removeEventListener('scroll', onScroll))

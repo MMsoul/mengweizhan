@@ -82,6 +82,9 @@ img { max-width: 100%; }
     radial-gradient(520px 260px at 85% 0, #2f6bff4d, #0000 70%),
     radial-gradient(300px 200px at 60% 12%, #ff78a01a, #0000 70%);
 }
+/* 飘落花瓣（生产站原样）：8 片粉色花瓣，全站 fixed 星空层内飘落 */
+.petal { opacity: .7; background: linear-gradient(160deg, #ffc2d4, #ff8fb3); border-radius: 60% 40% / 70% 60% 40% 30%; width: 9px; height: 13px; animation: linear infinite petal-fall; position: absolute; top: -4vh; }
+@keyframes petal-fall { 0% { transform: translateY(-6vh) rotate(0); } to { transform: translate(-6vw, 112vh) rotate(340deg); } }
 /* 星空关：浅灰底 + 隐藏星空层 + 顶栏变白 */
 body.sky-off { background: #eef1f6; }
 body.sky-off .sky { display: none; }
@@ -258,6 +261,7 @@ footer.site .beian { color: #fff9; font-size: 12.5px; }
 @media (prefers-reduced-motion: reduce) {
   .banner-aurora, .banner-stars { animation: none; }
   .banner-rain { display: none; }
+  .petal { animation: none; display: none; }
 }
 
 /* ---- 首页两栏 / 发现区头 / 文章卡片（生产站原样） ---- */
