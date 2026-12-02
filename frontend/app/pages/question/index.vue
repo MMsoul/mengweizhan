@@ -1,0 +1,46 @@
+<template>
+  <div class="container" style="padding:24px 20px">
+    <h1>问答</h1>
+    <NuxtLink class="btn" to="/question/new" style="margin-bottom:16px">发起问答</NuxtLink>
+    <div v-if="error" class="error-box">{{ error }}</div>
+    <template v-else>
+      <div v-for="(q, i) in questions" :key="q.uid" class="card" style="padding:18px 20px;margin-bottom:12px">
+        <p class="muted" style="margin:0;font-size:13px">{{ String(i + 1 + (page - 1) * pageSize).padStart(2, '0') }} · {{ formatDate(q.createTime) }}</p>
+        <h2 style="margin:6px 0;font-size:18px"><NuxtLink :to="`/question/${q.oid ?? q.uid}`" style="color:var(--ink)">{{ q.title }}</NuxtLink></h2>
+        <p class="muted" style="margin:0;font-size:14px">{{ q.summary || q.content }}</p>
+        <NuxtLink :to="`/question/${q.oid ?? q.uid}`">进入讨论 →</NuxtLink>
+      </div>
+      <div v-if="total > pageSize" style="display:flex;gap:8px;justify-content:center;margin:20px 0">
+        <button class="btn btn-ghost" :disabled="page <= 1" @click="goPage(page - 1)">上一页</button>
+        <span class="muted" style="align-self:center">第 {{ page }} 页 / 共 {{ total }} 条</span>
+        <button class="btn btn-ghost" :disabled="page * pageSize >= total" @click="goPage(page + 1)">下一页</button>
+      </div>
+    </template>
+  </div>
+</template>
+
+<script setup lang="ts">
+import type { Question } from '~/composables/useApi'
+import { unpackList, useApi } from '~/composables/useApi'
+import { formatDate } from '~/utils/site'
+
+const { get } = useApi()
+const pageSize = 15
+const page = ref(1)
+const questions = ref<Question[]>([])
+const total = ref(0)
+const error = ref('')
+
+async function load() {
+  try {
+    const { items, total: t } = unpackList<Question>(await get('/questions', { page: page.value, size: pageSize }))
+    questions.value = items
+    total.value = t
+    error.value = ''
+  } catch (e: any) {
+    error.value = '问答暂时加载不出来：' + (e?.data?.message || e?.message || '后端服务不可用')
+  }
+}
+function goPage(p: number) { page.value = p; load() }
+await load()
+</script>
