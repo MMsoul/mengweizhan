@@ -146,8 +146,47 @@ export function blocksToHtml(blocks: Block[]): string {
 export function parseBlocksHtml(html: string): Block[] {
   if (!html) return []
   if (!html.includes('data-block=')) return parseLegacyHtml(html)
-  // 简化处理：data-block 容器按标签切分，其余走迁移
-  return parseLegacyHtml(html)
+  // 新格式：编辑器按 blocksToHtml 序列化，data-block 容器是结构化块；
+  // 其余内容（标题、段落）按出现顺序切出来走老文章迁移解析。
+  const blocks: Block[] = []
+  const re = /<div[^>]*data-block="(speedCard|conclusion)"[^>]*>([\s\S]*?)<\/div>|<div[^>]*data-block="diagram"[^>]*><div[^>]*class="diagram-title"[^>]*>([\s\S]*?)<\/div><div>([\s\S]*?)<\/div><\/div>|<pre[^>]*data-block="code"(?:[^>]*data-lang="([^"]*)")?[^>]*>([\s\S]*?)<\/pre>|<ul[^>]*data-block="checklist"[^>]*>([\s\S]*?)<\/ul>/g
+  let last = 0
+  let m: RegExpExecArray | null
+  const pushGap = (gap: string) => {
+    if (gap.trim()) blocks.push(...parseLegacyHtml(gap))
+  }
+  while ((m = re.exec(html))) {
+    pushGap(html.slice(last, m.index))
+    last = m.index + m[0].length
+    const kind = m[1] as 'speedCard' | 'conclusion' | 'diagram' | undefined
+    if (kind === 'speedCard') {
+      const inner = m[2] || ''
+      const conclusions = Array.from(inner.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)).map(x => stripTags(x[1])).filter(Boolean)
+      const paths = stripTags(inner.match(/<p[^>]*class="read-paths"[^>]*>([\s\S]*?)<\/p>/)?.[1] || '')
+      const fastPath = paths.match(/速读[:：]\s*([^；;]+)/)?.[1]?.trim()
+      const fullPath = paths.match(/全文[:：]\s*(.+)/)?.[1]?.trim()
+      if (conclusions.length) blocks.push({ type: 'speedCard', conclusions, fastPath, fullPath })
+    } else if (kind === 'conclusion') {
+      const text = stripTags(m[2] || '').replace(/^结论(是|：|:)\s*/, '')
+      if (text) blocks.push({ type: 'conclusion', text })
+    } else if (m[3] !== undefined) {
+      const title = stripTags(m[3] || '')
+      const description = stripTags(m[4] || '')
+      if (title || description) blocks.push({ type: 'diagram', title, description })
+    } else if (m[6] !== undefined) {
+      const code = (m[6] || '').replace(/<code[^>]*>|<\/code>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+      blocks.push({ type: 'code', lang: m[5] || '', code })
+    } else if (m[7] !== undefined) {
+      const items = Array.from((m[7] || '').matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)).map((x) => {
+        const li = x[1]
+        const text = stripTags(li.replace(/<input[^>]*>/g, '')).replace(/^[☐☑□✓✔]\s*/, '')
+        return { text, done: /<input[^>]*checked/.test(li) || /^[☑✓✔]/.test(stripTags(li)) }
+      }).filter(i => i.text)
+      if (items.length) blocks.push({ type: 'checklist', items })
+    }
+  }
+  pushGap(html.slice(last))
+  return blocks
 }
 
 /** 从块里提取目录（h2/h3） */
