@@ -1,22 +1,44 @@
 <template>
-  <div class="container" style="padding:24px 20px">
-    <h1>分类与归档</h1>
-    <div class="chips">
-      <span v-for="s in sorts" :key="s.uid" class="chip">{{ s.sortName }}（{{ sortCounts[s.uid] ?? 0 }}）</span>
+  <div class="subpage-wrap narrow">
+    <div class="page-intro">
+      <h1>分类与归档</h1>
+      <p class="muted">按分类、标签或时间轴翻看历年文章。</p>
     </div>
+
     <div class="chips">
-      <span v-for="t in tags" :key="t.uid" class="tag">{{ t.content }}</span>
+      <NuxtLink
+        v-for="s in sorts"
+        :key="s.uid"
+        :to="{ path: '/', query: { sortUid: s.uid } }"
+        class="chip chip-link"
+      >
+        {{ s.sortName }}（{{ sortCounts[s.uid] ?? 0 }}）
+      </NuxtLink>
     </div>
+
+    <div v-if="tags.length" class="tag-cloud archive-tags">
+      <NuxtLink
+        v-for="t in tags"
+        :key="t.uid"
+        :to="{ path: '/', query: { tagUid: t.uid } }"
+        class="tag"
+      >
+        {{ t.content }}
+      </NuxtLink>
+    </div>
+
     <div v-if="error" class="error-box">{{ error }}</div>
     <template v-else>
-      <section v-for="g in groups" :key="g.month" class="card" style="padding:18px 20px;margin-bottom:16px">
-        <h2 style="margin:0 0 10px;font-size:18px">{{ g.month }}</h2>
-        <p v-for="b in g.items" :key="b.oid" style="margin:6px 0">
-          <span class="muted">{{ formatDate(b.createTime) }}</span>
-          <NuxtLink :to="`/info/${b.oid}`" style="margin-left:10px;color:var(--ink)">{{ b.blogTitle }}</NuxtLink>
-        </p>
+      <section v-for="g in groups" :key="g.month" class="paper-card archive-month">
+        <h2>{{ g.month }}</h2>
+        <ul class="archive-list">
+          <li v-for="b in g.items" :key="b.oid">
+            <span class="archive-date">{{ formatDate(b.createTime) }}</span>
+            <NuxtLink :to="`/info/${b.oid}`">{{ b.blogTitle }}</NuxtLink>
+          </li>
+        </ul>
       </section>
-      <div v-if="hasMore" style="text-align:center;margin:20px 0">
+      <div v-if="hasMore" class="archive-more">
         <button class="btn btn-ghost" @click="loadMore">加载更多归档</button>
       </div>
     </template>
@@ -50,7 +72,6 @@ const groups = computed(() => {
 })
 
 async function loadPage(p: number) {
-  // 后端分页拉全量归档，不照搬 size=100 客户端分组
   const { items, total } = unpackList<BlogListItem>(await get('/blogs', { status: 1, page: p, size: 100 }))
   all.value.push(...items)
   hasMore.value = all.value.length < total

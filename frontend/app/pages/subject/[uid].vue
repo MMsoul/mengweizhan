@@ -1,13 +1,23 @@
 <template>
-  <div class="container" style="padding:24px 20px">
+  <div class="subpage-wrap narrow">
     <div v-if="error" class="error-box">{{ error }}</div>
     <template v-else-if="subject">
-      <h1>{{ subject.subjectName }}</h1>
-      <p class="muted" style="line-height:1.7">{{ subject.summary }}</p>
-      <p class="muted" style="font-size:13.5px">按顺序读效果更好 · 共 {{ items.length }} 篇</p>
-      <div v-for="(it, i) in items" :key="it.uid || it.blogOid" class="card" style="padding:16px 20px;margin-bottom:12px">
-        <NuxtLink :to="`/info/${it.blogOid}`" style="color:var(--ink);font-size:17px">
-          {{ i + 1 }}. {{ it.blogTitle || it.title }}
+      <div class="page-intro">
+        <NuxtLink to="/subject" class="back-link">← 返回全部专栏</NuxtLink>
+        <h1>{{ subject.subjectName }}</h1>
+        <p v-if="subject.summary" class="muted">{{ subject.summary }}</p>
+        <p class="muted subject-submeta">按顺序读效果更好 · 共 {{ items.length }} 篇</p>
+      </div>
+      <div class="chapter-list">
+        <NuxtLink
+          v-for="(it, i) in items"
+          :key="it.uid || it.blogOid"
+          :to="`/info/${it.blogOid}`"
+          class="paper-card chapter-item"
+        >
+          <span class="chapter-num">{{ String(i + 1).padStart(2, '0') }}</span>
+          <span class="chapter-title">{{ it.blogTitle || it.title }}</span>
+          <span class="chapter-arrow" aria-hidden="true">→</span>
         </NuxtLink>
       </div>
     </template>
