@@ -1,5 +1,5 @@
 <template>
-  <header class="site" :class="{ scrolled: scrolled || !isHome, 'over-hero': isHome && !scrolled }">
+  <header class="site scrolled">
     <div class="inner">
       <NuxtLink to="/" class="brand" @click="navOpen = false">
         <img class="brand-mark" :src="'/logo.png'" alt="梦伟栈" width="32" height="32">
