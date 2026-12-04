@@ -1,18 +1,26 @@
 <template>
-  <div class="container" style="padding:24px 20px">
-    <h1>问答</h1>
-    <NuxtLink class="btn" to="/question/new" style="margin-bottom:16px">发起问答</NuxtLink>
+  <div class="subpage-wrap narrow">
+    <div class="page-intro page-intro-row">
+      <div>
+        <h1>问答交流</h1>
+        <p class="muted">踩过的坑、拿不准的架构或工具问题，欢迎在这里聊聊。</p>
+      </div>
+      <NuxtLink class="btn" to="/question/new">发起问答</NuxtLink>
+    </div>
+
     <div v-if="error" class="error-box">{{ error }}</div>
     <template v-else>
-      <div v-for="(q, i) in questions" :key="q.uid" class="card" style="padding:18px 20px;margin-bottom:12px">
-        <p class="muted" style="margin:0;font-size:13px">{{ String(i + 1 + (page - 1) * pageSize).padStart(2, '0') }} · {{ formatDate(q.createTime) }}</p>
-        <h2 style="margin:6px 0;font-size:18px"><NuxtLink :to="`/question/${q.oid ?? q.uid}`" style="color:var(--ink)">{{ q.title }}</NuxtLink></h2>
-        <p class="muted" style="margin:0;font-size:14px">{{ q.summary || q.content }}</p>
-        <NuxtLink :to="`/question/${q.oid ?? q.uid}`">进入讨论 →</NuxtLink>
+      <div class="qa-list">
+        <article v-for="(q, i) in questions" :key="q.uid" class="paper-card qa-card">
+          <p class="qa-meta">{{ String(i + 1 + (page - 1) * pageSize).padStart(2, '0') }} · {{ formatDate(q.createTime) }}</p>
+          <h2><NuxtLink :to="`/question/${q.oid ?? q.uid}`">{{ q.title }}</NuxtLink></h2>
+          <p v-if="q.summary || q.content" class="post-summary">{{ q.summary || q.content }}</p>
+          <NuxtLink :to="`/question/${q.oid ?? q.uid}`" class="read-more-link">进入讨论 →</NuxtLink>
+        </article>
       </div>
-      <div v-if="total > pageSize" style="display:flex;gap:8px;justify-content:center;margin:20px 0">
+      <div v-if="total > pageSize" class="pager center">
         <button class="btn btn-ghost" :disabled="page <= 1" @click="goPage(page - 1)">上一页</button>
-        <span class="muted" style="align-self:center">第 {{ page }} 页 / 共 {{ total }} 条</span>
+        <span class="muted pager-info">第 {{ page }} 页 / 共 {{ total }} 条</span>
         <button class="btn btn-ghost" :disabled="page * pageSize >= total" @click="goPage(page + 1)">下一页</button>
       </div>
     </template>

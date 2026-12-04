@@ -1,86 +1,172 @@
 <template>
-  <div class="wrap">
-    <HeroBanner :article-count="total" :read-count="totalReads" :question-count="totalQuestions" :ready="sideLoaded" />
-    <div class="home-grid">
-      <main>
-        <div class="section-head">
-          <h2>发现</h2>
-          <span>共 {{ listReady ? total : '–' }} 篇</span>
-        </div>
-        <div class="chips">
-          <button class="chip" :class="{ active: !activeSort }" @click="filterSort('')">全部</button>
-          <button v-for="s in visibleSorts" :key="s.uid" class="chip" :class="{ active: activeSort === s.uid }" @click="filterSort(s.uid)">{{ s.sortName }}</button>
-        </div>
-        <div v-if="error" class="error-box">{{ error }}</div>
-        <template v-else>
-          <div class="post-grid">
-            <BlogCard v-for="(b, i) in blogs" :key="b.oid" :blog="b" :sort-name="sortNameOf(b.blogSortUid)" :sort-uid="b.blogSortUid" :tag-names="tagNamesOf(b)" :index="i" layout="grid" />
-          </div>
-          <p v-if="!blogs.length" class="muted">没有找到文章。</p>
-          <div v-if="total > pageSize" class="pager">
-            <button class="btn btn-ghost" :disabled="page <= 1" @click="goPage(page - 1)">上一页</button>
-            <span class="muted" style="align-self:center">第 {{ page }} 页 / 共 {{ total }} 篇</span>
-            <button class="btn btn-ghost" :disabled="page * pageSize >= total" @click="goPage(page + 1)">下一页</button>
-          </div>
-        </template>
-      </main>
-      <aside class="sidebar">
-        <section class="widget checkin">
-          <h3>每日签到</h3>
-          <button class="checkin-btn" type="button">📅 今日签到</button>
-        </section>
-        <section class="widget profile">
-          <div class="profile-top">
-            <img class="profile-avatar" src="/avatar.png" alt="站长头像">
-            <div>
-              <strong>伟伟爱编程</strong>
-              <p>梦伟栈站长 · Java 后端</p>
+  <div class="home-page">
+    <HeroBanner
+      :article-count="totalAll || total"
+      :read-count="totalReads"
+      :question-count="totalQuestions"
+      :ready="sideLoaded"
+    />
+
+    <div class="home-wrap">
+      <!-- 首屏无筛选且在第 1 页时，将最新一篇作为跨页置顶精选浮卡，自然承接画卷与正文 -->
+      <section v-if="featuredBlog && !error" class="featured-section">
+        <BlogCard
+          :blog="featuredBlog"
+          :sort-name="sortNameOf(featuredBlog.blogSortUid)"
+          :sort-uid="featuredBlog.blogSortUid"
+          :tag-names="tagNamesOf(featuredBlog)"
+          :index="0"
+          layout="featured"
+        />
+      </section>
+
+      <div class="home-grid">
+        <section class="feed-col">
+          <div class="section-head">
+            <div class="section-head-left">
+              <h2>{{ keyword ? `搜索「${keyword}」` : '近期文章' }}</h2>
+              <span class="section-count">共 {{ listReady ? total : '–' }} 篇</span>
+              <button v-if="activeTag || keyword" type="button" class="clear-filter-btn" @click="clearAllFilters">
+                {{ activeTag ? `标签：${activeTagName} ✕` : '清除搜索 ✕' }}
+              </button>
+            </div>
+            <div class="view-switch" role="group" aria-label="列表布局切换">
+              <button type="button" :class="{ active: viewMode === 'list' }" @click="setViewMode('list')">图文列表</button>
+              <button type="button" :class="{ active: viewMode === 'grid' }" @click="setViewMode('grid')">双列卡片</button>
             </div>
           </div>
-          <p class="profile-bio">{{ summary }}</p>
-          <div class="profile-stats">
-            <span><b>{{ total }}</b>文章</span>
-            <span><b>{{ totalReads }}</b>阅读</span>
-            <span><b>{{ totalQuestions }}</b>问答</span>
+
+          <div class="chips" role="tablist" aria-label="文章分类筛选">
+            <button class="chip" :class="{ active: !activeSort && !activeTag }" @click="filterSort('')">全部</button>
+            <button
+              v-for="s in visibleSorts"
+              :key="s.uid"
+              class="chip"
+              :class="{ active: activeSort === s.uid }"
+              @click="filterSort(s.uid)"
+            >
+              {{ s.sortName }}
+            </button>
           </div>
+
+          <div v-if="error" class="error-box">{{ error }}</div>
+          <template v-else>
+            <div :class="viewMode === 'list' ? 'post-list' : 'post-grid'">
+              <BlogCard
+                v-for="(b, i) in feedBlogs"
+                :key="b.oid"
+                :blog="b"
+                :sort-name="sortNameOf(b.blogSortUid)"
+                :sort-uid="b.blogSortUid"
+                :tag-names="tagNamesOf(b)"
+                :index="featuredBlog ? i + 1 : i"
+                :layout="viewMode"
+              />
+            </div>
+
+            <div v-if="!blogs.length && listReady" class="paper-card empty-state">
+              <p class="muted">没有找到符合条件的文章。</p>
+              <button v-if="activeSort || activeTag || keyword" type="button" class="btn btn-ghost" @click="clearAllFilters">查看全部文章</button>
+            </div>
+
+            <div v-if="total > pageSize" class="pager">
+              <button class="btn btn-ghost" :disabled="page <= 1" @click="goPage(page - 1)">上一页</button>
+              <span class="muted pager-info">第 {{ page }} 页 / 共 {{ total }} 篇</span>
+              <button class="btn btn-ghost" :disabled="page * pageSize >= total" @click="goPage(page + 1)">下一页</button>
+            </div>
+          </template>
         </section>
-        <section class="widget">
-          <h3>热门标签</h3>
-          <span v-for="t in tags" :key="t.uid" class="tag" style="margin:0 6px 6px 0;cursor:pointer" @click="filterTag(t.uid)">{{ t.content }}</span>
-        </section>
-        <section class="widget">
-          <h3>热门专栏</h3>
-          <p v-for="s in topSubjects" :key="s.uid"><NuxtLink :to="`/subject/${s.uid}`">{{ s.subjectName }}</NuxtLink></p>
-        </section>
-        <section class="widget">
-          <h3>热门问答</h3>
-          <p v-for="q in topQuestions" :key="q.uid"><NuxtLink :to="`/question/${q.oid ?? q.uid}`">{{ q.title }}</NuxtLink></p>
-        </section>
-        <section v-if="authorRank.length" class="widget">
-          <h3>作者排行</h3>
-          <ol class="rank-list">
-            <li v-for="(a, i) in authorRank" :key="a.name">
-              <i class="rank-num" :class="{ hot: i < 3 }">{{ i + 1 }}</i>
-              <span>{{ a.name }}</span>
-              <span class="rank-reads">{{ a.count }} 篇</span>
-            </li>
-          </ol>
-        </section>
-        <section class="widget">
-          <h3>点击排行</h3>
-          <ol class="click-list">
-            <li v-for="(b, i) in topClicked" :key="b.oid">
-              <i class="rank-num" :class="{ hot: i < 3 }">{{ i + 1 }}</i>
-              <NuxtLink :to="`/info/${b.oid}`">{{ b.blogTitle }}</NuxtLink>
-              <span class="rank-reads">{{ b.clickCount ?? 0 }}</span>
-            </li>
-          </ol>
-        </section>
-        <section class="widget" v-if="links.length">
-          <h3>友情链接</h3>
-          <p v-for="l in links" :key="l.uid"><a :href="l.url" target="_blank" rel="noopener">{{ l.title }}</a></p>
-        </section>
-      </aside>
+
+        <aside class="sidebar">
+          <section class="paper-card widget profile">
+            <div class="profile-top">
+              <img class="profile-avatar" :src="'/avatar.png'" alt="站长头像">
+              <div>
+                <strong>伟伟爱编程</strong>
+                <p>梦伟栈站长 · Java 后端</p>
+              </div>
+            </div>
+            <p class="profile-bio">{{ summary || '写 Java 后端与 MySQL 原理，折腾好用的 AI 工具，也记点踩坑日记、电子技术与随笔。' }}</p>
+            <div class="profile-actions">
+              <NuxtLink to="/question" class="profile-btn-primary">去问答区聊聊</NuxtLink>
+              <button type="button" class="profile-btn-ghost" @click="toggleTheme">换个天色</button>
+            </div>
+          </section>
+
+          <section v-if="topSubjects.length" class="paper-card widget">
+            <div class="widget-head">
+              <h3>精选专栏</h3>
+              <NuxtLink to="/subject" class="widget-more">全部 →</NuxtLink>
+            </div>
+            <div class="subject-mini-list">
+              <NuxtLink v-for="s in topSubjects" :key="s.uid" :to="`/subject/${s.uid}`" class="subject-mini-item">
+                <div class="subject-mini-text">
+                  <strong>{{ s.subjectName }}</strong>
+                  <span v-if="s.summary">{{ s.summary }}</span>
+                </div>
+                <span v-if="s.itemsCount != null" class="subject-mini-count">{{ s.itemsCount }} 篇</span>
+              </NuxtLink>
+            </div>
+          </section>
+
+          <section v-if="topClicked.length" class="paper-card widget">
+            <h3>大家常看</h3>
+            <ol class="click-list">
+              <li v-for="(b, i) in topClicked" :key="b.oid">
+                <i class="rank-num" :class="{ hot: i < 3 }">{{ zhNum(i) }}</i>
+                <NuxtLink :to="`/info/${b.oid}`">{{ b.blogTitle }}</NuxtLink>
+                <span class="rank-reads">{{ b.clickCount ?? 0 }}</span>
+              </li>
+            </ol>
+          </section>
+
+          <section v-if="tags.length" class="paper-card widget">
+            <h3>热门标签</h3>
+            <div class="tag-cloud">
+              <button
+                v-for="t in tags"
+                :key="t.uid"
+                type="button"
+                class="tag tag-btn"
+                :class="{ active: activeTag === t.uid }"
+                @click="filterTag(t.uid)"
+              >
+                {{ t.content }}
+              </button>
+            </div>
+          </section>
+
+          <section v-if="topQuestions.length" class="paper-card widget">
+            <div class="widget-head">
+              <h3>最新问答</h3>
+              <NuxtLink to="/question" class="widget-more">全部 →</NuxtLink>
+            </div>
+            <ul class="simple-link-list">
+              <li v-for="q in topQuestions" :key="q.uid">
+                <NuxtLink :to="`/question/${q.oid ?? q.uid}`">{{ q.title }}</NuxtLink>
+              </li>
+            </ul>
+          </section>
+
+          <section v-if="authorRank.length > 1" class="paper-card widget">
+            <h3>作者排行</h3>
+            <ol class="rank-list">
+              <li v-for="(a, i) in authorRank" :key="a.name">
+                <i class="rank-num" :class="{ hot: i < 3 }">{{ zhNum(i) }}</i>
+                <span>{{ a.name }}</span>
+                <span class="rank-reads">{{ a.count }} 篇</span>
+              </li>
+            </ol>
+          </section>
+
+          <section v-if="links.length" class="paper-card widget">
+            <h3>友情链接</h3>
+            <div class="tag-cloud">
+              <a v-for="l in links" :key="l.uid" :href="l.url" target="_blank" rel="noopener" class="tag">{{ l.title }}</a>
+            </div>
+          </section>
+        </aside>
+      </div>
     </div>
   </div>
 </template>
@@ -91,6 +177,7 @@ import { unpackList, useApi } from '~/composables/useApi'
 
 const { get } = useApi()
 const { load, summary } = useSiteSettings()
+const { toggleTheme } = useTheme()
 const route = useRoute()
 
 const pageSize = 15
@@ -98,8 +185,10 @@ const page = ref(1)
 const keyword = ref(String(route.query.keyword || ''))
 const activeSort = ref(String(route.query.sortUid || ''))
 const activeTag = ref(String(route.query.tagUid || ''))
+const viewMode = ref<'list' | 'grid'>('list')
 const blogs = ref<BlogListItem[]>([])
 const total = ref(0)
+const totalAll = ref(0)
 const totalReads = ref(0)
 const totalQuestions = ref(0)
 const authorRank = ref<{ name: string; count: number }[]>([])
@@ -117,16 +206,36 @@ const error = ref('')
 const sideLoaded = ref(false)
 const listReady = ref(false)
 
-const topSubjects = computed(() => subjects.value.slice(0, 5))
+const topSubjects = computed(() => subjects.value.slice(0, 4))
+const isDefaultHomeView = computed(() => page.value === 1 && !activeSort.value && !activeTag.value && !keyword.value.trim())
+const featuredBlog = computed(() => (isDefaultHomeView.value && blogs.value.length > 0 ? blogs.value[0] : null))
+const feedBlogs = computed(() => (featuredBlog.value ? blogs.value.slice(1) : blogs.value))
+const activeTagName = computed(() => tags.value.find(t => t.uid === activeTag.value)?.content || '标签')
+
+const ZH_NUMS = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十']
+function zhNum(i: number) { return ZH_NUMS[i] || String(i + 1) }
+
+function setViewMode(mode: 'list' | 'grid') {
+  viewMode.value = mode
+  if (import.meta.client) {
+    try { localStorage.setItem('mwz_view_mode', mode) } catch {}
+  }
+}
+
+onMounted(() => {
+  try {
+    const saved = localStorage.getItem('mwz_view_mode')
+    if (saved === 'list' || saved === 'grid') viewMode.value = saved
+  } catch {}
+})
 
 async function loadList() {
   try {
-    // 后端分页 + 后端搜索：主列表不照搬“先拉 100 篇再客户端算”
     const query: Record<string, any> = { status: 1, page: page.value, size: pageSize }
     if (activeSort.value) query.sortUid = activeSort.value
     if (activeTag.value) query.tagUid = activeTag.value
     if (keyword.value.trim()) query.keyword = keyword.value.trim()
-    const { items, total: t } = unpackList<BlogListItem>(await get(`/blogs`, query))
+    const { items, total: t } = unpackList<BlogListItem>(await get('/blogs', query))
     blogs.value = items
     total.value = t
     error.value = ''
@@ -138,15 +247,11 @@ async function loadList() {
 }
 
 async function loadSide() {
-  // 项 20：原来 6 个 await 串行，改成并行；每路独立容错，
-  // 一路失败不拖垮其余（Promise.allSettled + 逐项取值）。
   const [sortsR, tagsR, subjectsR, questionsR, blogsR, settingsR] = await Promise.allSettled([
     get('/sorts'),
     get('/tags'),
     get('/subjects'),
     get('/questions', { page: 1, size: 5 }),
-    // 聚合数据（Hero 统计、作者排行、点击排行）后端没有聚合接口，
-    // 用一次 size=200 的列表请求汇总；站内现有 157 篇，超过 200 篇后需改后端聚合接口。
     get('/blogs', { status: 1, page: 1, size: 200 }),
     get<any>('/settings'),
   ])
@@ -160,12 +265,13 @@ async function loadSide() {
       totalQuestions.value = t
     }
     if (blogsR.status === 'fulfilled') {
-      const { items } = unpackList<BlogListItem>(blogsR.value)
+      const { items, total: t } = unpackList<BlogListItem>(blogsR.value)
+      totalAll.value = t || items.length
       const counts = new Map<string, number>()
       for (const b of items) counts.set(b.blogSortUid || '', (counts.get(b.blogSortUid || '') ?? 0) + 1)
       sortCounts.value = Object.fromEntries(counts)
       totalReads.value = items.reduce((sum, b) => sum + (b.clickCount ?? 0), 0)
-      topClicked.value = [...items].sort((a, b) => (b.clickCount ?? 0) - (a.clickCount ?? 0)).slice(0, 8)
+      topClicked.value = [...items].sort((a, b) => (b.clickCount ?? 0) - (a.clickCount ?? 0)).slice(0, 6)
       const byAuthor = new Map<string, number>()
       for (const b of items) byAuthor.set(b.author || '伟伟', (byAuthor.get(b.author || '伟伟') ?? 0) + 1)
       authorRank.value = [...byAuthor.entries()]
@@ -186,10 +292,22 @@ function tagNamesOf(b: BlogListItem) {
   return tags.value.filter(t => b.tagUid!.split(',').includes(t.uid)).map(t => t.content)
 }
 function filterSort(uid: string) { activeSort.value = uid; activeTag.value = ''; page.value = 1; loadList() }
-function filterTag(uid: string) { activeTag.value = uid; page.value = 1; loadList() }
-function goPage(p: number) { page.value = p; loadList() }
+function filterTag(uid: string) { activeTag.value = activeTag.value === uid ? '' : uid; page.value = 1; loadList() }
+function clearAllFilters() {
+  activeSort.value = ''
+  activeTag.value = ''
+  keyword.value = ''
+  page.value = 1
+  navigateTo({ path: '/' })
+  loadList()
+}
+function goPage(p: number) {
+  page.value = p
+  loadList()
+  if (import.meta.client) window.scrollTo({ top: 480, behavior: 'smooth' })
+}
 
-// 顶栏搜索跳回首页时（/?keyword=...），跟随路由参数重新查
+// 顶栏/Hero 搜索跳回首页时（/?keyword=...），跟随路由参数重新查
 watch(() => route.query, (q) => {
   keyword.value = String(q.keyword || '')
   activeTag.value = String(q.tagUid || '')

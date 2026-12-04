@@ -6,7 +6,7 @@ export default defineNuxtConfig({
   app: {
     head: {
       title: '梦伟栈 - 共同学习，乐于分享，拥抱开源',
-      htmlAttrs: { lang: 'zh-CN' },
+      htmlAttrs: { lang: 'zh-CN', 'data-theme': 'night' },
       meta: [
         { charset: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
@@ -18,6 +18,11 @@ export default defineNuxtConfig({
         { property: 'og:url', content: `${siteUrl}/` },
       ],
       link: [{ rel: 'icon', type: 'image/x-icon', href: '/favicon.ico' }],
+      script: [
+        {
+          innerHTML: `(function(){try{var d=new Date(),h=d.getHours(),isDay=h>=6&&h<19,r=new Date(d);if(h<6)r.setDate(r.getDate()-1);var slot=r.getFullYear()+'-'+String(r.getMonth()+1).padStart(2,'0')+'-'+String(r.getDate()).padStart(2,'0')+'-'+(isDay?'dawn':'night');var t=isDay?'dawn':'night';var raw=localStorage.getItem('mwz_theme_v2');if(raw){var p=JSON.parse(raw);if(p&&p.slot===slot&&(p.theme==='night'||p.theme==='dawn'))t=p.theme;}document.documentElement.dataset.theme=t;}catch(e){}})();`,
+        },
+      ],
     },
   },
   css: ['~/assets/css/main.css'],

@@ -1,15 +1,20 @@
 <template>
-  <div class="container" style="padding:24px 20px;max-width:820px">
-    <h1>发起问答</h1>
-    <div v-if="!loggedIn" class="card" style="padding:16px">
-      需要先登录。<button class="btn" style="margin-left:8px" @click="showLogin = true">登录</button>
+  <div class="subpage-wrap narrow">
+    <div class="page-intro">
+      <NuxtLink to="/question" class="back-link">← 返回问答列表</NuxtLink>
+      <h1>发起问答</h1>
+      <p class="muted">把背景、试过的方法和报错信息写清楚，更容易得到有效回复。</p>
     </div>
-    <template v-else>
-      <div v-if="error" class="error-box" style="margin-bottom:12px">{{ error }}</div>
+    <div v-if="!loggedIn" class="paper-card qa-form-card">
+      <span>需要先登录后才能发起问答。</span>
+      <button class="btn" style="margin-left:10px" @click="showLogin = true">登录</button>
+    </div>
+    <div v-else class="paper-card qa-form-card">
+      <div v-if="error" class="error-box" style="margin-bottom:14px">{{ error }}</div>
       <div class="form-row"><label>标题</label><input v-model="title" placeholder="一句话说清你的问题"></div>
       <div class="form-row"><label>详情</label><textarea v-model="content" rows="8" placeholder="把背景、试过的方法、报错信息写清楚" /></div>
       <button class="btn" :disabled="saving" @click="submit">{{ saving ? '发布中…' : '发布问答' }}</button>
-    </template>
+    </div>
     <LoginModal v-if="showLogin" @close="showLogin = false" @logged-in="onLoggedIn" />
   </div>
 </template>
