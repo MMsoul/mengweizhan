@@ -105,7 +105,8 @@ try {
     ...(cover ? { ogImage: cover.startsWith('http') ? cover : `${site}${cover}` } : {}),
   })
 } catch (e: any) {
-  error.value = e?.status === 404 ? '没有找到这篇文章' : '这篇文章暂时加载不出来：' + (e?.data?.message || e?.message || '后端服务不可用')
+  if (e?.status === 404) throw createError({ statusCode: 404, statusMessage: '没有找到这篇文章' })
+  error.value = '这篇文章暂时加载不出来：' + (e?.data?.message || e?.message || '后端服务不可用')
 }
 
 if (blog.value) {

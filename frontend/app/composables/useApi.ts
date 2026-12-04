@@ -39,7 +39,7 @@ export interface BlogDetail extends BlogListItem {
 
 export interface BlogSort { uid: string; sortName: string; content?: string; status?: number; sort?: number; clickCount?: number }
 export interface Tag { uid: string; content: string; status?: number; sort?: number; clickCount?: number }
-export interface Subject { uid: string; subjectName: string; summary?: string; fileUid?: string; coverUrl?: string; clickCount?: number; status?: number; sort?: number; author?: string; content?: string }
+export interface Subject { uid: string; subjectName: string; summary?: string; fileUid?: string; coverUrl?: string; clickCount?: number; itemsCount?: number; status?: number; sort?: number; author?: string; content?: string }
 export interface SubjectBlogItem { uid?: string; blogOid?: number; blogUid?: string; title?: string; blogTitle?: string; coverUrl?: string; sort?: number; tryRead?: number }
 export interface Question { uid: string; oid?: number; title: string; summary?: string; content?: string; clickCount?: number; replyCount?: number; status?: number; userUid?: string; createTime?: string }
 export interface CommentView { uid: string; content: string; userUid?: string; createTime?: string; blogOid?: number; questionOid?: number }

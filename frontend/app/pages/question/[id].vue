@@ -23,6 +23,7 @@ const error = ref('')
 try {
   question.value = await get<Question>(`/questions/${route.params.id}`)
 } catch (e: any) {
-  error.value = e?.status === 404 ? '没有找到这条问答' : '问答暂时加载不出来：' + (e?.data?.message || e?.message || '后端服务不可用')
+  if (e?.status === 404) throw createError({ statusCode: 404, statusMessage: '没有找到这条问答' })
+  error.value = '问答暂时加载不出来：' + (e?.data?.message || e?.message || '后端服务不可用')
 }
 </script>

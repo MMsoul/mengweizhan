@@ -29,6 +29,7 @@ try {
   subject.value = data.subject
   items.value = data.items ?? []
 } catch (e: any) {
-  error.value = e?.status === 404 ? '没有找到这个专栏' : '专栏暂时加载不出来：' + (e?.data?.message || e?.message || '后端服务不可用')
+  if (e?.status === 404) throw createError({ statusCode: 404, statusMessage: '没有找到这个专栏' })
+  error.value = '专栏暂时加载不出来：' + (e?.data?.message || e?.message || '后端服务不可用')
 }
 </script>
