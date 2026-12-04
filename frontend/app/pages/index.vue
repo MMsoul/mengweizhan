@@ -1,13 +1,8 @@
 <template>
   <div class="home-page">
     <HeroBanner
-      :article-count="totalAll || total"
-      :read-count="totalReads"
-      :question-count="totalQuestions"
-      :ready="sideLoaded"
       :compact="!isDefaultHomeView"
       :featured="featuredBlog"
-      :featured-sort-name="featuredBlog ? sortNameOf(featuredBlog.blogSortUid) : ''"
     />
 
     <div class="home-wrap">
@@ -44,13 +39,13 @@
           <template v-else>
             <div :class="viewMode === 'list' ? 'post-list' : 'post-grid'">
               <BlogCard
-                v-for="(b, i) in feedBlogs"
+                v-for="(b, i) in blogs"
                 :key="b.oid"
                 :blog="b"
                 :sort-name="sortNameOf(b.blogSortUid)"
                 :sort-uid="b.blogSortUid"
                 :tag-names="tagNamesOf(b)"
-                :index="featuredBlog ? i + 1 : i"
+                :index="i"
                 :layout="viewMode"
               />
             </div>
@@ -78,6 +73,11 @@
               </div>
             </div>
             <p class="profile-bio">{{ summary || '写 Java 后端与 MySQL 原理，折腾好用的 AI 工具，也记点踩坑日记、电子技术与随笔。' }}</p>
+            <div class="profile-stats">
+              <span><b>{{ sideLoaded ? (totalAll || total) : '–' }}</b> 文章</span>
+              <span><b>{{ sideLoaded ? totalReads.toLocaleString('en-US') : '–' }}</b> 阅读</span>
+              <span><b>{{ sideLoaded ? totalQuestions : '–' }}</b> 问答</span>
+            </div>
             <div class="profile-actions">
               <NuxtLink to="/question" class="profile-btn-primary">去问答区聊聊</NuxtLink>
               <button type="button" class="profile-btn-ghost" @click="toggleTheme">换个天色</button>
@@ -200,7 +200,6 @@ const listReady = ref(false)
 const topSubjects = computed(() => subjects.value.slice(0, 4))
 const isDefaultHomeView = computed(() => page.value === 1 && !activeSort.value && !activeTag.value && !keyword.value.trim())
 const featuredBlog = computed(() => (isDefaultHomeView.value && blogs.value.length > 0 ? blogs.value[0] : null))
-const feedBlogs = computed(() => (featuredBlog.value ? blogs.value.slice(1) : blogs.value))
 const activeTagName = computed(() => tags.value.find(t => t.uid === activeTag.value)?.content || '标签')
 
 const ZH_NUMS = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十']
