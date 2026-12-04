@@ -6,21 +6,11 @@
       :question-count="totalQuestions"
       :ready="sideLoaded"
       :compact="!isDefaultHomeView"
+      :featured="featuredBlog"
+      :featured-sort-name="featuredBlog ? sortNameOf(featuredBlog.blogSortUid) : ''"
     />
 
     <div class="home-wrap">
-      <!-- 首屏无筛选且在第 1 页时，将最新一篇作为跨页置顶精选浮卡，自然承接画卷与正文 -->
-      <section v-if="featuredBlog && !error" class="featured-section">
-        <BlogCard
-          :blog="featuredBlog"
-          :sort-name="sortNameOf(featuredBlog.blogSortUid)"
-          :sort-uid="featuredBlog.blogSortUid"
-          :tag-names="tagNamesOf(featuredBlog)"
-          :index="0"
-          layout="featured"
-        />
-      </section>
-
       <div class="home-grid">
         <section class="feed-col">
           <div class="section-head">
