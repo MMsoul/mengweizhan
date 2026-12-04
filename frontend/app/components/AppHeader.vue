@@ -2,7 +2,7 @@
   <header class="site" :class="{ scrolled: scrolled || !isHome, 'over-hero': isHome && !scrolled }">
     <div class="inner">
       <NuxtLink to="/" class="brand" @click="navOpen = false">
-        <span class="brand-seal" aria-hidden="true">梦</span>
+        <img class="brand-mark" :src="'/logo.png'" alt="梦伟栈" width="32" height="32">
         <span class="brand-name">梦伟栈</span>
       </NuxtLink>
 

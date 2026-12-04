@@ -211,19 +211,15 @@ header.site .brand {
   text-decoration: none;
 }
 header.site .brand:hover { text-decoration: none; }
-.brand-seal {
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  background: var(--seal);
-  color: #fff;
-  font-family: var(--serif);
-  font-size: 14px;
-  font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+.brand-mark {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  object-fit: cover;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  flex: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
 }
 .brand-name {
   font-family: var(--serif);
