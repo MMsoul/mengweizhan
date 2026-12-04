@@ -14,7 +14,7 @@
     <div class="form-row"><label>封面</label>
       <div style="display:flex;gap:10px;align-items:center">
         <input type="file" accept="image/*" @change="onCoverFile">
-        <img v-if="coverPreview" :src="coverPreview" style="width:120px;height:80px;object-fit:cover;border-radius:8px" alt="">
+        <img v-if="coverPreview" :src="coverPreview" style="width:120px;height:80px;object-fit:cover;border-radius:8px" alt="文章封面预览">
         <button v-if="coverPreview" class="btn btn-ghost" type="button" @click="removeCover">移除</button>
       </div>
       <p class="muted" style="font-size:13px">未设置封面时用分类渐变占位图兜底。</p>

@@ -35,8 +35,8 @@ public class BlogController {
     }
 
     @GetMapping
-    public PageResponse<BlogListItem> list(@RequestParam(required=false) String sortUid, @RequestParam(required=false) String tagUid, @RequestParam(defaultValue="1") int page, @RequestParam(defaultValue="15") int size, @RequestParam(defaultValue="1") int status) {
-        return this.blogs.listBlogs(sortUid, tagUid, page, size, status);
+    public PageResponse<BlogListItem> list(@RequestParam(required=false) String sortUid, @RequestParam(required=false) String tagUid, @RequestParam(required=false) String keyword, @RequestParam(defaultValue="1") int page, @RequestParam(defaultValue="15") int size, @RequestParam(defaultValue="1") int status) {
+        return this.blogs.listBlogs(sortUid, tagUid, keyword, page, size, status);
     }
 
     @GetMapping(value={"/{oid}"})

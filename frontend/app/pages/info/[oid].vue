@@ -5,15 +5,24 @@
       <div v-if="error" class="error-box">{{ error }}</div>
       <template v-else-if="blog">
         <div class="article-head">
-          <NuxtLink v-if="sortName" to="/sort" class="article-kicker">{{ sortName }}</NuxtLink>
+          <NuxtLink v-if="sortName" :to="kickerTo" class="article-kicker">{{ sortName }}</NuxtLink>
           <h1>{{ blog.blogTitle }}</h1>
           <div class="article-meta">
+            <span>作者 <b>{{ blog.author || '伟伟爱编程' }}</b></span>
             <span>{{ formatDate(blog.createTime) }}</span>
             <span>阅读 <b>{{ blog.clickCount ?? 0 }}</b></span>
             <span>约 {{ wordCountText }} 字 · {{ minutes }} 分钟读完</span>
           </div>
+          <p v-if="tagNames.length" class="article-tags">
+            <span v-for="t in tagNames" :key="t" class="tag">{{ t }}</span>
+          </p>
         </div>
-        <details v-if="toc.length" class="toc-mobile">
+        <figure v-if="cover" class="article-cover">
+          <img :src="cover" :alt="`${blog.blogTitle}封面`">
+        </figure>
+        <!-- 目录只渲染一处（项 26）：SSR 输出桌面版目录；窄屏客户端挂载后
+             按 matchMedia 换成按需展开的移动版目录，不在 HTML 里出现两次。 -->
+        <details v-if="toc.length && isNarrow" class="toc-mobile">
           <summary>本页目录（{{ toc.length }} 节）</summary>
           <ul>
             <li v-for="t in toc" :key="t.id" :class="t.level === 3 ? 'l3' : 'l2'">
@@ -23,8 +32,13 @@
         </details>
         <div class="article-layout">
           <div>
-            <ArticleBlocks :blocks="blocks" :full-minutes="minutes" />
+            <ArticleBlocks :blocks="blocks" :full-minutes="minutes" :alt-fallback="blog.blogTitle" />
             <p style="text-align:center;color:var(--muted);margin:36px 0">— 本文完 —</p>
+            <nav v-if="prevPost || nextPost" class="prev-next" aria-label="上一篇 / 下一篇">
+              <NuxtLink v-if="prevPost" :to="`/info/${prevPost.oid}`" class="prev-next-link">← 上一篇：{{ prevPost.blogTitle }}</NuxtLink>
+              <span v-else />
+              <NuxtLink v-if="nextPost" :to="`/info/${nextPost.oid}`" class="prev-next-link next">下一篇：{{ nextPost.blogTitle }} →</NuxtLink>
+            </nav>
             <section>
               <h2 style="font-size:20px">评论</h2>
               <div v-if="!loggedIn" class="card" style="padding:14px;margin-bottom:12px">
@@ -45,7 +59,7 @@
               <BlogCard v-for="b in related" :key="b.oid" :blog="b" :sort-name="sortName" layout="row" />
             </section>
           </div>
-          <aside class="toc" aria-label="本页目录">
+          <aside v-if="toc.length && !isNarrow" class="toc" aria-label="本页目录">
             <h3>本页目录</h3>
             <ul>
               <li v-for="t in toc" :key="t.id" :class="t.level === 3 ? 'l3' : 'l2'">
@@ -65,7 +79,7 @@ import type { BlogDetail, CommentView } from '~/composables/useApi'
 import { isLoggedIn, unpackList, useApi } from '~/composables/useApi'
 import { parseBlocksHtml, tocFromBlocks } from '~/utils/contentBlocks'
 import { resolveCover } from '~/utils/covers'
-import { formatDate, formatWordCount, readingMinutes, stripHtml, wordCount } from '~/utils/site'
+import { formatDate, formatWordCount, readingMinutes, stripHtml, truncateAtSentence, wordCount } from '~/utils/site'
 
 const route = useRoute()
 const { get, post } = useApi()
@@ -74,27 +88,37 @@ const oid = route.params.oid as string
 const blog = ref<BlogDetail | null>(null)
 const comments = ref<CommentView[]>([])
 const related = ref<any[]>([])
+const prevPost = ref<any | null>(null)
+const nextPost = ref<any | null>(null)
 const error = ref('')
 const progress = ref(0)
 const showLogin = ref(false)
 const loggedIn = ref(false)
 const commentText = ref('')
+const isNarrow = ref(false)
 
-const blocks = computed(() => blog.value ? parseBlocksHtml(blog.value.blogContent || '') : [])
+const blocks = computed(() => blog.value ? parseBlocksHtml(blog.value.blogContent || '', blog.value.blogTitle || '') : [])
 const toc = computed(() => tocFromBlocks(blocks.value))
 const minutes = computed(() => blog.value ? readingMinutes(blog.value.blogContent || '') : 1)
 const wordCountText = computed(() => blog.value ? formatWordCount(wordCount(blog.value.blogContent || '')) : '0')
 const sortName = ref('')
+const tagNames = ref<string[]>([])
+const cover = computed(() => (blog.value ? resolveCover(blog.value) : ''))
+// 分类 kicker 链向该分类的文章列表（首页按分类过滤），不是通用 /sort（项 17）
+const kickerTo = computed(() => {
+  const uid = blog.value?.blogSortUid
+  return uid ? { path: '/', query: { sortUid: uid } } : '/sort'
+})
 
 try {
   const data = await get<BlogDetail>(`/blogs/${oid}`)
   blog.value = data
-  // 文章页独立 SEO：标题 + 正文前 ~150 字摘要 + OG（生产站原样）
+  // 文章页独立 SEO：标题 + 按句子边界截断的摘要（项 10，不截半句）+ OG
   const config = useRuntimeConfig()
   const site = String(config.public.siteUrl || 'https://www.mengweizhan.com').replace(/\/$/, '')
   const plain = stripHtml(data.blogContent || '').replace(/\s+/g, ' ').trim()
-  const desc = plain.slice(0, 150)
-  const cover = resolveCover(data)
+  const desc = truncateAtSentence(plain, 150)
+  const coverUrl = resolveCover(data)
   useSeoMeta({
     title: `${data.blogTitle} - 梦伟栈`,
     description: desc,
@@ -102,7 +126,7 @@ try {
     ogDescription: desc,
     ogType: 'article',
     ogUrl: `${site}/info/${oid}`,
-    ...(cover ? { ogImage: cover.startsWith('http') ? cover : `${site}${cover}` } : {}),
+    ...(coverUrl ? { ogImage: coverUrl.startsWith('http') ? coverUrl : `${site}${coverUrl}` } : {}),
   })
 } catch (e: any) {
   if (e?.status === 404) throw createError({ statusCode: 404, statusMessage: '没有找到这篇文章' })
@@ -116,20 +140,45 @@ if (blog.value) {
     sortName.value = items.find((s: any) => s.uid === blog.value!.blogSortUid)?.sortName || ''
   } catch { /* 忽略 */ }
   try {
+    const { items } = unpackList<any>(await get('/tags'))
+    const wanted = new Set((blog.value.tagUid || '').split(',').map(s => s.trim()).filter(Boolean))
+    const byUid = new Map(items.map((t: any) => [t.uid, t.content]))
+    tagNames.value = blog.value.tagNames?.length
+      ? blog.value.tagNames
+      : [...wanted].map(uid => byUid.get(uid)).filter(Boolean)
+  } catch { /* 忽略 */ }
+  try {
     const { items } = unpackList<any>(await get('/blogs', { status: 1, page: 1, size: 5, sortUid: blog.value.blogSortUid }))
     related.value = items.filter((b: any) => String(b.oid) !== String(oid)).slice(0, 4)
+  } catch { /* 忽略 */ }
+  try {
+    // 上一篇 / 下一篇：按发布时间相邻的两篇（项 17）
+    const { items } = unpackList<any>(await get('/blogs', { status: 1, page: 1, size: 200 }))
+    const sorted = [...items].sort((a, b) => new Date(b.createTime || 0).getTime() - new Date(a.createTime || 0).getTime())
+    const idx = sorted.findIndex((b: any) => String(b.oid) === String(oid))
+    if (idx >= 0) {
+      prevPost.value = sorted[idx - 1] ?? null // 更新的一篇
+      nextPost.value = sorted[idx + 1] ?? null // 更早的一篇
+    }
   } catch { /* 忽略 */ }
 }
 
 onMounted(() => {
   loggedIn.value = isLoggedIn()
+  const mq = window.matchMedia('(max-width: 1100px)')
+  const sync = () => { isNarrow.value = mq.matches }
+  sync()
+  mq.addEventListener('change', sync)
   const onScroll = () => {
     const el = document.documentElement
     const max = el.scrollHeight - el.clientHeight
     progress.value = max > 0 ? Math.min(100, (el.scrollTop / max) * 100) : 0
   }
   window.addEventListener('scroll', onScroll, { passive: true })
-  onUnmounted(() => window.removeEventListener('scroll', onScroll))
+  onUnmounted(() => {
+    window.removeEventListener('scroll', onScroll)
+    mq.removeEventListener('change', sync)
+  })
 })
 
 function onLoggedIn() { showLogin.value = false; loggedIn.value = true }

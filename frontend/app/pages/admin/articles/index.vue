@@ -7,7 +7,8 @@
       <button class="btn" @click="load">搜索</button>
     </div>
     <div v-if="error" class="error-box">{{ error }}</div>
-    <table v-else class="table">
+    <div v-else class="table-wrap">
+      <table class="table">
       <thead><tr><th>标题</th><th>分类</th><th>状态</th><th>阅读</th><th>创建时间</th><th>操作</th></tr></thead>
       <tbody>
         <tr v-for="b in blogs" :key="b.oid">
@@ -24,6 +25,7 @@
         </tr>
       </tbody>
     </table>
+    </div>
     <div v-if="total > pageSize" style="margin-top:16px">
       <button class="btn btn-ghost" :disabled="page <= 1" @click="goPage(page - 1)">上一页</button>
       <span class="muted" style="margin:0 10px">第 {{ page }} 页 / 共 {{ total }} 篇</span>

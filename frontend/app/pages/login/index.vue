@@ -8,6 +8,12 @@
 </template>
 
 <script setup lang="ts">
+const route = useRoute()
 const showLogin = ref(true)
-function goHome() { navigateTo('/') }
+// 后台守卫跳过来的登录（?redirect=/admin/...），登录成功后回到原地址；
+// 只接受站内相对路径，防止开放重定向。
+function goHome() {
+  const back = String(route.query.redirect || '/')
+  navigateTo(back.startsWith('/') && !back.startsWith('//') ? back : '/')
+}
 </script>

@@ -5,7 +5,8 @@
     <div v-if="tempPwd" class="card" style="padding:14px;margin-bottom:12px">
       临时密码（只显示一次，请立即复制）：<b>{{ tempPwd }}</b>
     </div>
-    <table v-else-if="users.length" class="table">
+    <div v-else-if="users.length" class="table-wrap">
+      <table class="table">
       <thead><tr><th>用户名</th><th>昵称</th><th>状态</th><th>旧版口令</th><th>操作</th></tr></thead>
       <tbody>
         <tr v-for="u in users" :key="u.uid">
@@ -20,6 +21,7 @@
         </tr>
       </tbody>
     </table>
+    </div>
   </AdminShell>
 </template>
 

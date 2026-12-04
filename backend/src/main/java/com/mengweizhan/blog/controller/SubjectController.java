@@ -71,6 +71,7 @@ public class SubjectController {
     public List<Subject> list() {
         List<Subject> list = this.subjects.findByStatusOrderBySortAsc(Integer.valueOf(1));
         this.fillComputedClickCounts(list);
+        this.fillItemsCounts(list);
         return list;
     }
 
@@ -88,10 +89,25 @@ public class SubjectController {
         }
     }
 
+    private void fillItemsCounts(List<Subject> list) {
+        if (list.isEmpty()) {
+            return;
+        }
+        List<String> uids = list.stream().map(s -> s.uid).collect(Collectors.toList());
+        HashMap<String, Long> counts = new HashMap<String, Long>();
+        for (Object[] row : this.items.countPublishedBlogsBySubjectUids(uids)) {
+            counts.put((String)row[0], ((Number)row[1]).longValue());
+        }
+        for (Subject s2 : list) {
+            s2.itemsCount = counts.getOrDefault(s2.uid, 0L);
+        }
+    }
+
     @GetMapping(value={"/{uid}"})
     public SubjectDetail detail(@PathVariable String uid) {
         Subject subject = (Subject)this.subjects.findById(uid).orElseThrow(() -> new ResponseStatusException((HttpStatusCode)HttpStatus.NOT_FOUND, "\u4e13\u9898\u4e0d\u5b58\u5728"));
         this.fillComputedClickCounts(List.of(subject));
+        this.fillItemsCounts(List.of(subject));
         List<SubjectItem> raw = this.items.findBySubjectUidOrderBySortAsc(uid);
         List<Blog> found = raw.stream().map(it -> it.blog_uid == null ? null : (Blog)this.blogs.findByUid(it.blog_uid).orElse(null)).collect(Collectors.toList());
         List<String> uids = found.stream().map(b -> b == null ? null : b.file_uid).filter(u -> u != null && !u.isBlank()).distinct().collect(Collectors.toList());

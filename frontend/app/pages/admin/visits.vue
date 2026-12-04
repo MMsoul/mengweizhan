@@ -7,7 +7,8 @@
       <div class="card" style="padding:18px"><p class="muted" style="margin:0">热门页面</p><p v-for="p in stats.top_pages ?? stats.topPages ?? []" :key="p.path" style="margin:4px 0;font-size:13px">{{ p.path }}（{{ p.count }}）</p></div>
     </div>
     <div v-if="error" class="error-box">{{ error }}</div>
-    <table v-else class="table">
+    <div v-else class="table-wrap">
+      <table class="table">
       <thead><tr><th>时间</th><th>IP</th><th>行为</th><th>系统/浏览器</th></tr></thead>
       <tbody>
         <tr v-for="v in visits" :key="v.uid">
@@ -18,6 +19,7 @@
         </tr>
       </tbody>
     </table>
+    </div>
   </AdminShell>
 </template>
 

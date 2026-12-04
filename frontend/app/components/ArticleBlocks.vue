@@ -12,7 +12,7 @@
       <CheckList v-else-if="block.type === 'checklist'" :items="block.items" />
       <DiagramBlock v-else-if="block.type === 'diagram'" :title="block.title" :description="block.description" />
       <figure v-else-if="block.type === 'image'">
-        <img :src="block.src" alt="">
+        <img :src="block.src" :alt="block.caption || altFallback || '文章配图'">
         <figcaption v-if="block.caption">{{ block.caption }}</figcaption>
       </figure>
       <div v-else-if="block.type === 'html'" v-html="block.html" />
@@ -22,5 +22,5 @@
 
 <script setup lang="ts">
 import type { Block } from '~/utils/contentBlocks'
-defineProps<{ blocks: Block[]; fullMinutes?: number }>()
+defineProps<{ blocks: Block[]; fullMinutes?: number; altFallback?: string }>()
 </script>

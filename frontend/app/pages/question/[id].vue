@@ -5,7 +5,7 @@
       <h1>{{ question.title }}</h1>
       <p class="muted">{{ formatDate(question.createTime) }} · 阅读 {{ question.clickCount ?? 0 }} · 回复 {{ question.replyCount ?? 0 }}</p>
       <div class="card" style="padding:20px;line-height:1.9">{{ question.content }}</div>
-      <p class="muted" style="margin-top:16px;font-size:13.5px">问答详情页暂无独立评论区（构建产物里未见 comments 调用；以后端接口为准）。</p>
+      <p class="muted" style="margin-top:16px;font-size:13.5px">还没有回复，欢迎到<NuxtLink to="/question">问答首页</NuxtLink>看看其他讨论，或发起一个新的提问。</p>
     </template>
   </div>
 </template>

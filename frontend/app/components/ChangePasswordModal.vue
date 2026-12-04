@@ -3,7 +3,7 @@
     <Transition name="modal-fade">
       <div v-if="show" class="modal-mask" role="dialog" aria-modal="true" aria-label="修改密码" @click.self="close">
         <div class="modal-card login-modal">
-          <button class="modal-close" type="button" aria-label="关闭" @click="close">×</button>
+          <button class="modal-close" type="button" aria-label="关闭" @click="close"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg></button>
           <img class="login-modal-logo" src="/logo.png" alt="梦伟栈" width="56" height="56">
           <h2 class="login-modal-title">修改密码</h2>
           <p class="login-modal-sub">修改后旧登录态全部失效，需要用新密码重新登录。</p>

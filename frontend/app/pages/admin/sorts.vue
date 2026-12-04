@@ -7,7 +7,8 @@
       <input v-model="intro" placeholder="简介" style="flex:2">
       <button class="btn" @click="create">新增分类</button>
     </div>
-    <table class="table">
+    <div class="table-wrap">
+      <table class="table">
       <thead><tr><th>分类名</th><th>简介</th><th>排序</th><th>操作</th></tr></thead>
       <tbody>
         <tr v-for="s in sorts" :key="s.uid">
@@ -19,6 +20,7 @@
         </tr>
       </tbody>
     </table>
+    </div>
   </AdminShell>
 </template>
 

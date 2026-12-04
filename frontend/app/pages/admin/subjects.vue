@@ -7,7 +7,8 @@
       <input v-model="summary" placeholder="简介" style="flex:2">
       <button class="btn" @click="create">新增专栏</button>
     </div>
-    <table class="table">
+    <div class="table-wrap">
+      <table class="table">
       <thead><tr><th>专栏名</th><th>简介</th><th>操作</th></tr></thead>
       <tbody>
         <tr v-for="s in subjects" :key="s.uid">
@@ -20,6 +21,7 @@
         </tr>
       </tbody>
     </table>
+    </div>
     <div v-if="active" class="card" style="padding:18px;margin-top:20px">
       <h2 style="margin-top:0">「{{ active.subjectName }}」的文章</h2>
       <div v-for="it in items" :key="it.uid || it.blogOid" style="display:flex;gap:10px;padding:6px 0">

@@ -2,7 +2,8 @@
   <AdminShell>
     <h1>评论管理</h1>
     <div v-if="error" class="error-box">{{ error }}</div>
-    <table v-else class="table">
+    <div v-else class="table-wrap">
+      <table class="table">
       <thead><tr><th>内容</th><th>来源</th><th>时间</th><th>操作</th></tr></thead>
       <tbody>
         <tr v-for="c in comments" :key="c.uid">
@@ -13,6 +14,7 @@
         </tr>
       </tbody>
     </table>
+    </div>
   </AdminShell>
 </template>
 

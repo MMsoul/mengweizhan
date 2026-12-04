@@ -5,7 +5,12 @@
         <img class="brand-mark" src="/logo.png" alt="梦伟栈" width="40" height="40">
         <span class="brand-name">梦伟栈<small>共同学习 · 乐于分享 · 拥抱开源</small></span>
       </NuxtLink>
-      <button class="menu-btn" type="button" aria-label="菜单" @click="navOpen = !navOpen">☰</button>
+      <button class="menu-btn" type="button" aria-label="菜单" @click="navOpen = !navOpen"><svg width="18" height="14" viewBox="0 0 18 14" fill="none" aria-hidden="true"><path d="M1 1h16M1 7h16M1 13h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg></button>
+      <!-- 项 24：移动端顶栏登录入口。≤768px 时顶栏搜索/星空/登录区整体隐藏，
+           这里单独留一个顶栏可见入口（未登录显示“登录”，已登录显示“创作”），
+           不依赖打开汉堡菜单。 -->
+      <button v-if="!loggedIn" type="button" class="login-link mobile-login" @click="showLogin = true">登录</button>
+      <NuxtLink v-else to="/admin" class="login-link mobile-login">创作</NuxtLink>
       <nav class="main" :class="{ open: navOpen }" aria-label="主导航">
         <NuxtLink to="/" :class="{ active: route.path === '/' }"><span class="nav-ico i-blue">🏠</span>首页</NuxtLink>
         <NuxtLink to="/subject" :class="{ active: route.path.startsWith('/subject') }"><span class="nav-ico i-teal">📚</span>专栏</NuxtLink>

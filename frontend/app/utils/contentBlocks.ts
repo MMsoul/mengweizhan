@@ -28,13 +28,27 @@ function stripTags(html: string): string {
   return html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim()
 }
 
+/**
+ * 给 HTML 片段里的 <img> 补 alt（项 18）：只补缺失或为空的 alt，
+ * 已有 alt 的原样保留。fallback 一般取文章标题。
+ */
+export function ensureImgAlt(html: string, fallback: string): string {
+  const alt = (fallback || '文章配图').replace(/"/g, '&quot;')
+  return html.replace(/<img\b[^>]*>/gi, (tag) => {
+    const m = tag.match(/\salt=(?:"([^"]*)"|'([^']*)')/i)
+    if (m && (m[1] ?? m[2])) return tag
+    if (m) return tag.replace(/\salt=(?:"[^"]*"|'[^']*')/i, ` alt="${alt}"`)
+    return tag.replace(/<img\b/i, `<img alt="${alt}"`)
+  })
+}
+
 function firstSentence(text: string): string {
   const m = text.match(/^[^。！？；\n]{6,120}[。！？]/)
   return m ? m[0] : ''
 }
 
 /** 老文章 HTML -> 结构化块（迁移展示用，不改数据库） */
-export function parseLegacyHtml(html: string): Block[] {
+export function parseLegacyHtml(html: string, altFallback = ''): Block[] {
   if (!html) return []
   const blocks: Block[] = []
   // 1. 开头的“30 秒速读”引用块 -> 速读卡
@@ -65,13 +79,13 @@ export function parseLegacyHtml(html: string): Block[] {
     } else if (tag === 'table') {
       blocks.push({ type: 'table', html: m[0] })
     } else if (tag === 'blockquote') {
-      blocks.push({ type: 'quote', html: inner })
+      blocks.push({ type: 'quote', html: ensureImgAlt(inner, altFallback) })
     } else if (tag === 'ul' || tag === 'ol') {
       const items = Array.from(inner.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)).map(x => stripTags(x[1]))
       if (items.length && items.every(t => /^[☐☑□✓✔]/.test(t) || /☐/.test(t))) {
         blocks.push({ type: 'checklist', items: items.map(t => ({ text: t.replace(/^[☐☑□✓✔]\s*/, ''), done: /^[☑✓✔]/.test(t) })) })
       } else {
-        blocks.push({ type: 'html', html: m[0] })
+        blocks.push({ type: 'html', html: ensureImgAlt(m[0], altFallback) })
       }
     } else if (tag === 'img') {
       const src = m[0].match(/src="([^"]*)"/)?.[1] || ''
@@ -96,7 +110,7 @@ export function parseLegacyHtml(html: string): Block[] {
           continue
         }
       }
-      blocks.push({ type: 'paragraph', html: inner })
+      blocks.push({ type: 'paragraph', html: ensureImgAlt(inner, altFallback) })
       // 每节第一段抽首句结论（仅当本节还没有结论框时）
       if (currentSection) {
         const s = firstSentence(text)
@@ -135,7 +149,7 @@ export function blocksToHtml(blocks: Block[]): string {
       case 'diagram':
         return `<div class="diagram-block" data-block="diagram"><div class="diagram-title">${b.title}</div><div>${b.description}</div></div>`
       case 'image':
-        return b.caption ? `<figure><img src="${b.src}" alt=""><figcaption>${b.caption}</figcaption></figure>` : `<img src="${b.src}" alt="">`
+        return b.caption ? `<figure><img src="${b.src}" alt="${b.caption.replace(/"/g, '&quot;')}"><figcaption>${b.caption}</figcaption></figure>` : `<img src="${b.src}" alt="文章配图">`
       case 'html':
         return b.html
     }
@@ -143,9 +157,9 @@ export function blocksToHtml(blocks: Block[]): string {
 }
 
 /** 入库 HTML -> 块：有 data-block 按块解析，否则走老文章迁移 */
-export function parseBlocksHtml(html: string): Block[] {
+export function parseBlocksHtml(html: string, altFallback = ''): Block[] {
   if (!html) return []
-  if (!html.includes('data-block=')) return parseLegacyHtml(html)
+  if (!html.includes('data-block=')) return parseLegacyHtml(html, altFallback)
   // 新格式：编辑器按 blocksToHtml 序列化，data-block 容器是结构化块；
   // 其余内容（标题、段落）按出现顺序切出来走老文章迁移解析。
   const blocks: Block[] = []
@@ -153,7 +167,7 @@ export function parseBlocksHtml(html: string): Block[] {
   let last = 0
   let m: RegExpExecArray | null
   const pushGap = (gap: string) => {
-    if (gap.trim()) blocks.push(...parseLegacyHtml(gap))
+    if (gap.trim()) blocks.push(...parseLegacyHtml(gap, altFallback))
   }
   while ((m = re.exec(html))) {
     pushGap(html.slice(last, m.index))

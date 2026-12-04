@@ -3,7 +3,8 @@
     <h1>操作日志</h1>
     <p class="muted">只读展示管理端操作记录。</p>
     <div v-if="error" class="error-box">{{ error }}</div>
-    <table v-else class="table">
+    <div v-else class="table-wrap">
+      <table class="table">
       <thead><tr><th>时间</th><th>操作</th><th>操作人</th><th>详情</th></tr></thead>
       <tbody>
         <tr v-for="l in logs" :key="l.uid || l.id">
@@ -14,6 +15,7 @@
         </tr>
       </tbody>
     </table>
+    </div>
   </AdminShell>
 </template>
 

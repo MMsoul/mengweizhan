@@ -36,6 +36,9 @@ extends JpaRepository<SubjectItem, String> {
     @Query(value="SELECT si.subject_uid, COALESCE(SUM(b.click_count), 0) FROM subject_items si JOIN blogs b ON b.uid = si.blog_uid WHERE si.subject_uid IN (:subjectUids) AND b.status = 1 GROUP BY si.subject_uid", nativeQuery=true)
     public List<Object[]> sumClicksBySubjectUids(@Param(value="subjectUids") List<String> var1);
 
+    @Query(value="SELECT si.subject_uid, COUNT(*) FROM subject_items si JOIN blogs b ON b.uid = si.blog_uid WHERE si.subject_uid IN (:subjectUids) AND b.status = 1 AND b.is_publish = 1 GROUP BY si.subject_uid", nativeQuery=true)
+    public List<Object[]> countPublishedBlogsBySubjectUids(@Param(value="subjectUids") List<String> var1);
+
     @Modifying
     @Query(value="DELETE FROM SubjectItem i WHERE i.subject_uid = :subjectUid")
     public void deleteBySubjectUid(@Param(value="subjectUid") String var1);

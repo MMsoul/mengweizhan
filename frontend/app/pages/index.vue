@@ -1,20 +1,20 @@
 <template>
   <div class="wrap">
-    <HeroBanner :article-count="total" :read-count="totalReads" :question-count="totalQuestions" />
+    <HeroBanner :article-count="total" :read-count="totalReads" :question-count="totalQuestions" :ready="sideLoaded" />
     <div class="home-grid">
       <main>
         <div class="section-head">
           <h2>发现</h2>
-          <span>共 {{ total }} 篇</span>
+          <span>共 {{ listReady ? total : '–' }} 篇</span>
         </div>
         <div class="chips">
           <button class="chip" :class="{ active: !activeSort }" @click="filterSort('')">全部</button>
-          <button v-for="s in sorts" :key="s.uid" class="chip" :class="{ active: activeSort === s.uid }" @click="filterSort(s.uid)">{{ s.sortName }}</button>
+          <button v-for="s in visibleSorts" :key="s.uid" class="chip" :class="{ active: activeSort === s.uid }" @click="filterSort(s.uid)">{{ s.sortName }}</button>
         </div>
         <div v-if="error" class="error-box">{{ error }}</div>
         <template v-else>
           <div class="post-grid">
-            <BlogCard v-for="(b, i) in blogs" :key="b.oid" :blog="b" :sort-name="sortNameOf(b.blogSortUid)" :tag-names="tagNamesOf(b)" :index="i" layout="grid" />
+            <BlogCard v-for="(b, i) in blogs" :key="b.oid" :blog="b" :sort-name="sortNameOf(b.blogSortUid)" :sort-uid="b.blogSortUid" :tag-names="tagNamesOf(b)" :index="i" layout="grid" />
           </div>
           <p v-if="!blogs.length" class="muted">没有找到文章。</p>
           <div v-if="total > pageSize" class="pager">
@@ -104,12 +104,18 @@ const totalReads = ref(0)
 const totalQuestions = ref(0)
 const authorRank = ref<{ name: string; count: number }[]>([])
 const sorts = ref<BlogSort[]>([])
+// 各分类已发布文章数（由 loadSide 的 size=200 全量列表汇总；项 23：0 篇的分类不在 pill 里显示）
+const sortCounts = ref<Record<string, number>>({})
+const visibleSorts = computed(() => sideLoaded.value ? sorts.value.filter(s => (sortCounts.value[s.uid] ?? 0) > 0 || activeSort.value === s.uid) : sorts.value)
 const tags = ref<Tag[]>([])
 const subjects = ref<Subject[]>([])
 const topQuestions = ref<Question[]>([])
 const topClicked = ref<BlogListItem[]>([])
 const links = ref<{ uid: string; title: string; url: string }[]>([])
 const error = ref('')
+// 加载完成标志：Hero 统计与“共 X 篇”在数据回来前显示 “–”，不先闪 0（项 20）
+const sideLoaded = ref(false)
+const listReady = ref(false)
 
 const topSubjects = computed(() => subjects.value.slice(0, 5))
 
@@ -126,32 +132,51 @@ async function loadList() {
     error.value = ''
   } catch (e: any) {
     error.value = '文章列表暂时加载不出来：' + (e?.data?.message || e?.message || '后端服务不可用')
+  } finally {
+    listReady.value = true
   }
 }
 
 async function loadSide() {
-  try { const { items } = unpackList<BlogSort>(await get('/sorts')); sorts.value = items } catch { /* 忽略 */ }
-  try { const { items } = unpackList<Tag>(await get('/tags')); tags.value = items } catch { /* 忽略 */ }
-  try { const { items } = unpackList<Subject>(await get('/subjects')); subjects.value = items } catch { /* 忽略 */ }
-  try {
-    const { items, total: t } = unpackList<Question>(await get('/questions', { page: 1, size: 5 }))
-    topQuestions.value = items
-    totalQuestions.value = t
-  } catch { /* 忽略 */ }
-  try {
+  // 项 20：原来 6 个 await 串行，改成并行；每路独立容错，
+  // 一路失败不拖垮其余（Promise.allSettled + 逐项取值）。
+  const [sortsR, tagsR, subjectsR, questionsR, blogsR, settingsR] = await Promise.allSettled([
+    get('/sorts'),
+    get('/tags'),
+    get('/subjects'),
+    get('/questions', { page: 1, size: 5 }),
     // 聚合数据（Hero 统计、作者排行、点击排行）后端没有聚合接口，
     // 用一次 size=200 的列表请求汇总；站内现有 157 篇，超过 200 篇后需改后端聚合接口。
-    const { items } = unpackList<BlogListItem>(await get('/blogs', { status: 1, page: 1, size: 200 }))
-    totalReads.value = items.reduce((sum, b) => sum + (b.clickCount ?? 0), 0)
-    topClicked.value = [...items].sort((a, b) => (b.clickCount ?? 0) - (a.clickCount ?? 0)).slice(0, 8)
-    const byAuthor = new Map<string, number>()
-    for (const b of items) byAuthor.set(b.author || '伟伟', (byAuthor.get(b.author || '伟伟') ?? 0) + 1)
-    authorRank.value = [...byAuthor.entries()]
-      .map(([name, count]) => ({ name, count }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 5)
-  } catch { /* 忽略 */ }
-  try { const s = await get<any>('/settings'); links.value = s?.links ?? [] } catch { /* 忽略 */ }
+    get('/blogs', { status: 1, page: 1, size: 200 }),
+    get<any>('/settings'),
+  ])
+  try {
+    if (sortsR.status === 'fulfilled') sorts.value = unpackList<BlogSort>(sortsR.value).items
+    if (tagsR.status === 'fulfilled') tags.value = unpackList<Tag>(tagsR.value).items
+    if (subjectsR.status === 'fulfilled') subjects.value = unpackList<Subject>(subjectsR.value).items
+    if (questionsR.status === 'fulfilled') {
+      const { items, total: t } = unpackList<Question>(questionsR.value)
+      topQuestions.value = items
+      totalQuestions.value = t
+    }
+    if (blogsR.status === 'fulfilled') {
+      const { items } = unpackList<BlogListItem>(blogsR.value)
+      const counts = new Map<string, number>()
+      for (const b of items) counts.set(b.blogSortUid || '', (counts.get(b.blogSortUid || '') ?? 0) + 1)
+      sortCounts.value = Object.fromEntries(counts)
+      totalReads.value = items.reduce((sum, b) => sum + (b.clickCount ?? 0), 0)
+      topClicked.value = [...items].sort((a, b) => (b.clickCount ?? 0) - (a.clickCount ?? 0)).slice(0, 8)
+      const byAuthor = new Map<string, number>()
+      for (const b of items) byAuthor.set(b.author || '伟伟', (byAuthor.get(b.author || '伟伟') ?? 0) + 1)
+      authorRank.value = [...byAuthor.entries()]
+        .map(([name, count]) => ({ name, count }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 5)
+    }
+    if (settingsR.status === 'fulfilled') links.value = (settingsR.value as any)?.links ?? []
+  } finally {
+    sideLoaded.value = true
+  }
 }
 
 function sortNameOf(uid?: string) { return sorts.value.find(s => s.uid === uid)?.sortName }

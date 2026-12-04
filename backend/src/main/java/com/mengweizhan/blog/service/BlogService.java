@@ -106,11 +106,17 @@ public class BlogService {
         return this.pictures.findById(b.file_uid).map(p -> p.url).orElse(null);
     }
 
-    public PageResponse<BlogListItem> listBlogs(String sortUid, String tagUid, int page, int size, int status) {
+    public PageResponse<BlogListItem> listBlogs(String sortUid, String tagUid, String keyword, int page, int size, int status) {
         int safePage = Math.max(page, 1);
         int safeSize = Math.min(Math.max(size, 1), 100);
         PageRequest pr = PageRequest.of((int)(safePage - 1), (int)safeSize);
-        Page<Blog> result = sortUid != null && !sortUid.isBlank() ? this.blogs.findByStatusAndBlogSortUid(Integer.valueOf(status), sortUid.trim(), (Pageable)pr) : (tagUid != null && !tagUid.isBlank() ? this.blogs.findByStatusAndTagUid(Integer.valueOf(status), tagUid.trim(), (Pageable)pr) : this.blogs.findByStatus(Integer.valueOf(status), (Pageable)pr));
+        String kw = keyword == null || keyword.isBlank() ? null : keyword.trim();
+        Page<Blog> result;
+        if (kw != null) {
+            result = sortUid != null && !sortUid.isBlank() ? this.blogs.findByStatusAndBlogSortUidAndKeyword(Integer.valueOf(status), sortUid.trim(), kw, (Pageable)pr) : (tagUid != null && !tagUid.isBlank() ? this.blogs.findByStatusAndTagUidAndKeyword(Integer.valueOf(status), tagUid.trim(), kw, (Pageable)pr) : this.blogs.findByStatusAndKeyword(Integer.valueOf(status), kw, (Pageable)pr));
+        } else {
+            result = sortUid != null && !sortUid.isBlank() ? this.blogs.findByStatusAndBlogSortUid(Integer.valueOf(status), sortUid.trim(), (Pageable)pr) : (tagUid != null && !tagUid.isBlank() ? this.blogs.findByStatusAndTagUid(Integer.valueOf(status), tagUid.trim(), (Pageable)pr) : this.blogs.findByStatus(Integer.valueOf(status), (Pageable)pr));
+        }
         Map covers = this.coverUrls(result.getContent());
         return new PageResponse(result.getContent().stream().map(b -> BlogListItem.from((Blog)b, (String)((String)covers.get(b.file_uid)))).collect(Collectors.toList()), result.getTotalElements(), safePage, safeSize);
     }

@@ -2,12 +2,16 @@
   <!-- 生产站竖排卡片：封面（字母字形）+ 日期 + h3 标题 + 阅读/评论 + 标签 -->
   <article v-if="layout === 'grid'" class="post-card">
     <NuxtLink v-if="cover" :to="`/info/${blog.oid}`" class="cover" :aria-label="blog.blogTitle">
-      <img :src="cover" alt="" loading="lazy">
+      <img :src="cover" :alt="`${blog.blogTitle}封面`" :loading="index < 3 ? 'eager' : 'lazy'" :fetchpriority="index < 3 ? 'high' : undefined">
     </NuxtLink>
     <NuxtLink v-else :to="`/info/${blog.oid}`" class="cover" :class="`cov-${index % 6}`" :aria-label="blog.blogTitle">
       <span class="cover-glyph">{{ glyph }}</span>
     </NuxtLink>
     <div class="post-body">
+      <p v-if="sortName" class="post-sort">
+        <NuxtLink v-if="sortUid" :to="{ path: '/', query: { sortUid } }">{{ sortName }}</NuxtLink>
+        <span v-else>{{ sortName }}</span>
+      </p>
       <p class="post-date">{{ formatDate(blog.createTime) }}</p>
       <h3><NuxtLink :to="`/info/${blog.oid}`">{{ blog.blogTitle }}</NuxtLink></h3>
       <p class="post-meta">
@@ -21,7 +25,7 @@
   </article>
   <!-- 横排卡片（文章页“相关文章”用） -->
   <article v-else class="card blog-card">
-    <NuxtLink v-if="cover" :to="`/info/${blog.oid}`"><img class="cover" :src="cover" alt="" loading="lazy"></NuxtLink>
+    <NuxtLink v-if="cover" :to="`/info/${blog.oid}`"><img class="cover" :src="cover" :alt="`${blog.blogTitle}封面`" loading="lazy"></NuxtLink>
     <div v-else class="cover" :style="{ background: gradient }" />
     <div>
       <h2><NuxtLink :to="`/info/${blog.oid}`">{{ blog.blogTitle }}</NuxtLink></h2>
@@ -44,6 +48,7 @@ import { formatDate } from '~/utils/site'
 const props = withDefaults(defineProps<{
   blog: BlogListItem
   sortName?: string
+  sortUid?: string
   tagNames?: string[]
   layout?: 'grid' | 'row'
   index?: number

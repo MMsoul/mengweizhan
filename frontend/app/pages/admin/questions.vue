@@ -6,7 +6,8 @@
       <button class="btn" @click="load">搜索</button>
     </div>
     <div v-if="error" class="error-box">{{ error }}</div>
-    <table v-else class="table">
+    <div v-else class="table-wrap">
+      <table class="table">
       <thead><tr><th>标题</th><th>回复</th><th>时间</th><th>操作</th></tr></thead>
       <tbody>
         <tr v-for="q in questions" :key="q.uid">
@@ -17,6 +18,7 @@
         </tr>
       </tbody>
     </table>
+    </div>
   </AdminShell>
 </template>
 
