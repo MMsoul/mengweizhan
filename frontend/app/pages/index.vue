@@ -5,6 +5,7 @@
       :read-count="totalReads"
       :question-count="totalQuestions"
       :ready="sideLoaded"
+      :compact="!isDefaultHomeView"
     />
 
     <div class="home-wrap">
@@ -304,7 +305,7 @@ function clearAllFilters() {
 function goPage(p: number) {
   page.value = p
   loadList()
-  if (import.meta.client) window.scrollTo({ top: 480, behavior: 'smooth' })
+  if (import.meta.client) window.scrollTo({ top: 160, behavior: 'smooth' })
 }
 
 // 顶栏/Hero 搜索跳回首页时（/?keyword=...），跟随路由参数重新查

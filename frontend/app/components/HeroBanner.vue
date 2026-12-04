@@ -2,6 +2,7 @@
   <section
     ref="stageRef"
     class="hero-stage"
+    :class="{ compact }"
     aria-label="梦伟栈"
     @mousemove="onMove"
     @mouseleave="onLeave"
@@ -15,30 +16,36 @@
         <div class="hero-title-row">
           <h1 class="hero-title">梦伟栈</h1>
           <span class="hero-seal" aria-hidden="true">栈</span>
+          <span v-if="compact" class="hero-compact-slogan">共同学习 · 乐于分享 · 拥抱开源</span>
         </div>
-        <p class="hero-slogan">共同学习 · 乐于分享 · 拥抱开源</p>
-        <p class="hero-lead">
-          写 Java 后端与 MySQL 原理，折腾好用的 AI 工具，也记点踩坑日记、电子小玩意与随笔。灯亮着，欢迎随时进来坐坐。
-        </p>
 
-        <form class="hero-search" role="search" @submit.prevent="submitHeroSearch">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
-          <input
-            v-model="searchText"
-            type="search"
-            placeholder="搜索文章、专栏或标签，如「MySQL」「AI」…"
-            aria-label="搜索全站文章"
-          >
-          <button type="submit">搜索</button>
-        </form>
+        <template v-if="!compact">
+          <p class="hero-slogan">共同学习 · 乐于分享 · 拥抱开源</p>
+          <p class="hero-lead">
+            写 Java 后端与 MySQL 原理，折腾好用的 AI 工具，也记点踩坑日记、电子小玩意与随笔。
+          </p>
+        </template>
 
-        <p class="hero-stats">
-          <span>已沉淀 <b>{{ ready ? articleCount : '–' }}</b> 篇文章</span>
-          <i aria-hidden="true">·</i>
-          <span>累计 <b>{{ ready ? formatNum(readCount) : '–' }}</b> 次阅读</span>
-          <i aria-hidden="true">·</i>
-          <span><b>{{ ready ? questionCount : '–' }}</b> 条问答讨论</span>
-        </p>
+        <div class="hero-bottom-row">
+          <form class="hero-search" role="search" @submit.prevent="submitHeroSearch">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
+            <input
+              v-model="searchText"
+              type="search"
+              placeholder="搜索文章、专栏或标签，如「MySQL」「AI」…"
+              aria-label="搜索全站文章"
+            >
+            <button type="submit">搜索</button>
+          </form>
+
+          <p v-if="!compact" class="hero-stats">
+            <span><b>{{ ready ? articleCount : '–' }}</b> 篇文章</span>
+            <i aria-hidden="true">·</i>
+            <span><b>{{ ready ? formatNum(readCount) : '–' }}</b> 次阅读</span>
+            <i aria-hidden="true">·</i>
+            <span><b>{{ ready ? questionCount : '–' }}</b> 条问答</span>
+          </p>
+        </div>
       </div>
     </div>
   </section>
@@ -50,7 +57,8 @@ withDefaults(defineProps<{
   readCount: number
   questionCount: number
   ready?: boolean
-}>(), { ready: true })
+  compact?: boolean
+}>(), { ready: true, compact: false })
 
 const route = useRoute()
 const searchText = ref(String(route.query.keyword || ''))
@@ -78,7 +86,7 @@ function onMove(e: MouseEvent) {
   const r = stageRef.value.getBoundingClientRect()
   const nx = (e.clientX - r.left) / r.width - 0.5
   const ny = (e.clientY - r.top) / r.height - 0.5
-  offset.value = { x: Number((-nx * 14).toFixed(1)), y: Number((-ny * 10).toFixed(1)), active: true }
+  offset.value = { x: Number((-nx * 12).toFixed(1)), y: Number((-ny * 8).toFixed(1)), active: true }
 }
 
 function onLeave() {
