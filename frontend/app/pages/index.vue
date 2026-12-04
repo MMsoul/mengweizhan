@@ -1,11 +1,36 @@
 <template>
   <div class="home-page">
-    <HeroBanner
-      :compact="!isDefaultHomeView"
-      :featured="featuredBlog"
-    />
+    <h1 class="sr-only">梦伟栈 — 共同学习 · 乐于分享 · 拥抱开源</h1>
 
     <div class="home-wrap">
+      <!-- 首屏严格 8:4 对齐双拼：左完整水墨画框（点画换天色），右站长名片等高并排 -->
+      <section v-if="isDefaultHomeView" class="hero-bento" aria-label="站点画卷与站长简介">
+        <HeroBanner />
+        <div class="paper-card widget profile hero-profile">
+          <div>
+            <div class="profile-top">
+              <img class="profile-avatar" :src="'/avatar.png'" alt="站长头像">
+              <div>
+                <strong>伟伟爱编程</strong>
+                <p>梦伟栈站长 · Java 后端</p>
+              </div>
+            </div>
+            <p class="profile-bio">{{ summary || '共同学习 · 乐于分享 · 拥抱开源。写 Java 后端与 MySQL 原理，折腾好用的 AI 工具，也记点踩坑日记与随笔。' }}</p>
+          </div>
+          <div>
+            <div class="profile-stats">
+              <span><b>{{ sideLoaded ? (totalAll || total) : '–' }}</b> 文章</span>
+              <span><b>{{ sideLoaded ? totalReads.toLocaleString('en-US') : '–' }}</b> 阅读</span>
+              <span><b>{{ sideLoaded ? totalQuestions : '–' }}</b> 问答</span>
+            </div>
+            <div class="profile-actions">
+              <NuxtLink to="/question" class="profile-btn-primary">去问答区聊聊</NuxtLink>
+              <button type="button" class="profile-btn-ghost" @click="toggleTheme">换个天色</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <div class="home-grid">
         <section class="feed-col">
           <div class="section-head">
@@ -64,7 +89,7 @@
         </section>
 
         <aside class="sidebar">
-          <section class="paper-card widget profile">
+          <section v-if="!isDefaultHomeView" class="paper-card widget profile">
             <div class="profile-top">
               <img class="profile-avatar" :src="'/avatar.png'" alt="站长头像">
               <div>
@@ -72,12 +97,7 @@
                 <p>梦伟栈站长 · Java 后端</p>
               </div>
             </div>
-            <p class="profile-bio">{{ summary || '写 Java 后端与 MySQL 原理，折腾好用的 AI 工具，也记点踩坑日记、电子技术与随笔。' }}</p>
-            <div class="profile-stats">
-              <span><b>{{ sideLoaded ? (totalAll || total) : '–' }}</b> 文章</span>
-              <span><b>{{ sideLoaded ? totalReads.toLocaleString('en-US') : '–' }}</b> 阅读</span>
-              <span><b>{{ sideLoaded ? totalQuestions : '–' }}</b> 问答</span>
-            </div>
+            <p class="profile-bio">{{ summary || '共同学习 · 乐于分享 · 拥抱开源。' }}</p>
             <div class="profile-actions">
               <NuxtLink to="/question" class="profile-btn-primary">去问答区聊聊</NuxtLink>
               <button type="button" class="profile-btn-ghost" @click="toggleTheme">换个天色</button>
@@ -199,7 +219,6 @@ const listReady = ref(false)
 
 const topSubjects = computed(() => subjects.value.slice(0, 4))
 const isDefaultHomeView = computed(() => page.value === 1 && !activeSort.value && !activeTag.value && !keyword.value.trim())
-const featuredBlog = computed(() => (isDefaultHomeView.value && blogs.value.length > 0 ? blogs.value[0] : null))
 const activeTagName = computed(() => tags.value.find(t => t.uid === activeTag.value)?.content || '标签')
 
 const ZH_NUMS = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十']
