@@ -17,9 +17,6 @@
             <span v-for="t in tagNames" :key="t" class="tag">{{ t }}</span>
           </p>
         </div>
-        <figure v-if="cover" class="article-cover">
-          <img :src="cover" :alt="`${blog.blogTitle}封面`">
-        </figure>
         <!-- 目录只渲染一处（项 26）：SSR 输出桌面版目录；窄屏客户端挂载后
              按 matchMedia 换成按需展开的移动版目录，不在 HTML 里出现两次。 -->
         <details v-if="toc.length && isNarrow" class="toc-mobile">
@@ -103,7 +100,6 @@ const minutes = computed(() => blog.value ? readingMinutes(blog.value.blogConten
 const wordCountText = computed(() => blog.value ? formatWordCount(wordCount(blog.value.blogContent || '')) : '0')
 const sortName = ref('')
 const tagNames = ref<string[]>([])
-const cover = computed(() => (blog.value ? resolveCover(blog.value) : ''))
 // 分类 kicker 链向该分类的文章列表（首页按分类过滤），不是通用 /sort（项 17）
 const kickerTo = computed(() => {
   const uid = blog.value?.blogSortUid

@@ -39,23 +39,31 @@ function applyThemeToDom(theme: SiteTheme) {
   document.documentElement.dataset.theme = theme
 }
 
+function resolveInitialClientTheme(): { theme: SiteTheme; isManual: boolean } {
+  const { theme: autoTheme, slot } = getAutoThemeForDate()
+  const override = readStoredOverride(slot)
+  if (override) return { theme: override, isManual: true }
+  return { theme: autoTheme, isManual: false }
+}
+
 let timerStarted = false
 
 export function useTheme() {
-  const theme = useState<SiteTheme>('mwz-theme', () => 'night')
+  const theme = useState<SiteTheme>('mwz-theme', () => {
+    if (import.meta.client) {
+      const domTheme = document.documentElement.dataset.theme
+      if (domTheme === 'dawn' || domTheme === 'night') return domTheme
+      return resolveInitialClientTheme().theme
+    }
+    return 'night'
+  })
   const isManual = useState<boolean>('mwz-theme-manual', () => false)
 
   function syncFromClock() {
     if (!import.meta.client) return
-    const { theme: autoTheme, slot } = getAutoThemeForDate()
-    const override = readStoredOverride(slot)
-    if (override) {
-      theme.value = override
-      isManual.value = true
-    } else {
-      theme.value = autoTheme
-      isManual.value = false
-    }
+    const resolved = resolveInitialClientTheme()
+    theme.value = resolved.theme
+    isManual.value = resolved.isManual
     applyThemeToDom(theme.value)
   }
 

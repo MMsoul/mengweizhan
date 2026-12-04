@@ -6,7 +6,7 @@ export default defineNuxtConfig({
   app: {
     head: {
       title: '梦伟栈 - 共同学习，乐于分享，拥抱开源',
-      htmlAttrs: { lang: 'zh-CN', 'data-theme': 'night' },
+      htmlAttrs: { lang: 'zh-CN' },
       meta: [
         { charset: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
