@@ -1,5 +1,10 @@
 <template>
   <div class="site-shell" :class="{ 'is-home': isHome, 'is-admin': isAdmin }">
+    <div v-if="!isAdmin" class="page-backdrop" aria-hidden="true">
+      <span class="backdrop-layer backdrop-night" />
+      <span class="backdrop-layer backdrop-dawn" />
+      <span class="backdrop-veil" />
+    </div>
     <AppHeader />
     <main class="site-main">
       <NuxtPage />
