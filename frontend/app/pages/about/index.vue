@@ -55,6 +55,8 @@
       </p>
     </section>
 
+    <WechatCard variant="wide" />
+
     <!-- 常用技术栈与兴趣方向 -->
     <section class="paper-card about-section">
       <h3>常写与常折腾的方向</h3>

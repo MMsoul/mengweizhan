@@ -120,6 +120,8 @@
             </div>
           </section>
 
+          <WechatCard variant="compact" />
+
           <section v-if="topClicked.length" class="paper-card widget">
             <h3>大家常看</h3>
             <ol class="click-list">
