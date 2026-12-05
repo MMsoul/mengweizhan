@@ -13,9 +13,19 @@
             <span>阅读 <b>{{ blog.clickCount ?? 0 }}</b></span>
             <span>约 {{ wordCountText }} 字 · {{ minutes }} 分钟读完</span>
           </div>
-          <p v-if="tagNames.length" class="article-tags">
-            <span v-for="t in tagNames" :key="t" class="tag">{{ t }}</span>
-          </p>
+          <div class="article-head-foot">
+            <p v-if="tagNames.length" class="article-tags">
+              <span v-for="t in tagNames" :key="t" class="tag">{{ t }}</span>
+            </p>
+            <div class="article-ai-bar">
+              <button type="button" class="article-ai-btn primary" @click="copyForAi(true)">
+                {{ aiCopied === 'ai' ? '已复制，直接粘贴给 AI ✓' : '复制全文给 AI' }}
+              </button>
+              <button type="button" class="article-ai-btn" @click="copyForAi(false)">
+                {{ aiCopied === 'md' ? '已复制 Markdown ✓' : '复制 Markdown' }}
+              </button>
+            </div>
+          </div>
         </div>
         <!-- 目录只渲染一处（项 26）：SSR 输出桌面版目录；窄屏客户端挂载后
              按 matchMedia 换成按需展开的移动版目录，不在 HTML 里出现两次。 -->
@@ -74,6 +84,7 @@
 <script setup lang="ts">
 import type { BlogDetail, CommentView } from '~/composables/useApi'
 import { isLoggedIn, unpackList, useApi } from '~/composables/useApi'
+import { buildArticleMarkdown } from '~/utils/articleMarkdown'
 import { parseBlocksHtml, tocFromBlocks } from '~/utils/contentBlocks'
 import { resolveCover } from '~/utils/covers'
 import { formatDate, formatWordCount, readingMinutes, stripHtml, truncateAtSentence, wordCount } from '~/utils/site'
@@ -93,6 +104,29 @@ const showLogin = ref(false)
 const loggedIn = ref(false)
 const commentText = ref('')
 const isNarrow = ref(false)
+const aiCopied = ref<'' | 'ai' | 'md'>('')
+let aiCopyTimer: ReturnType<typeof setTimeout> | null = null
+
+async function copyForAi(withAiPrompt: boolean) {
+  if (!blog.value) return
+  const config = useRuntimeConfig()
+  const site = String(config.public.siteUrl || 'https://www.mengweizhan.com').replace(/\/$/, '')
+  const md = buildArticleMarkdown({
+    title: blog.value.blogTitle || '梦伟栈文章',
+    url: `${site}/info/${oid}`,
+    author: blog.value.author || '伟伟爱编程',
+    date: formatDate(blog.value.createTime),
+    sortName: sortName.value,
+    html: blog.value.blogContent || '',
+    withAiPrompt,
+  })
+  try {
+    await navigator.clipboard.writeText(md)
+    aiCopied.value = withAiPrompt ? 'ai' : 'md'
+    if (aiCopyTimer) clearTimeout(aiCopyTimer)
+    aiCopyTimer = setTimeout(() => { aiCopied.value = '' }, 2200)
+  } catch { /* 浏览器不支持剪贴板时静默忽略 */ }
+}
 
 const blocks = computed(() => blog.value ? parseBlocksHtml(blog.value.blogContent || '', blog.value.blogTitle || '') : [])
 const toc = computed(() => tocFromBlocks(blocks.value))

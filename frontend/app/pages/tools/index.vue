@@ -191,7 +191,120 @@
       </div>
     </section>
 
-    <!-- 5. 正则实时测试 -->
+    <!-- 5. Token 估算与上下文预算 -->
+    <section v-else-if="activeTab === 'token'" class="paper-card tool-panel">
+      <div class="tool-toolbar">
+        <button type="button" class="btn btn-ghost tool-btn" @click="loadTokenSample">填入代码示例</button>
+        <button type="button" class="btn btn-ghost tool-btn" @click="tokenInput = ''">清空</button>
+        <span class="muted tool-stat tool-push">本地近似估算，用于上下文预算参考</span>
+      </div>
+
+      <div class="token-metrics-grid">
+        <div class="token-metric">
+          <span>估算 Token</span>
+          <strong class="mono">~{{ tokenStats.tokens.toLocaleString('en-US') }}</strong>
+        </div>
+        <div class="token-metric">
+          <span>总字符数</span>
+          <strong class="mono">{{ tokenStats.chars.toLocaleString('en-US') }}</strong>
+        </div>
+        <div class="token-metric">
+          <span>中文汉字</span>
+          <strong class="mono">{{ tokenStats.cjk.toLocaleString('en-US') }}</strong>
+        </div>
+        <div class="token-metric">
+          <span>英文词数</span>
+          <strong class="mono">{{ tokenStats.words.toLocaleString('en-US') }}</strong>
+        </div>
+        <div class="token-metric">
+          <span>行数</span>
+          <strong class="mono">{{ tokenStats.lines.toLocaleString('en-US') }}</strong>
+        </div>
+      </div>
+
+      <div class="token-bars">
+        <div v-for="win in TOKEN_WINDOWS" :key="win.label" class="token-bar-row">
+          <div class="token-bar-head">
+            <span>{{ win.label }}</span>
+            <span class="mono">{{ tokenRatioText(win.limit) }}</span>
+          </div>
+          <div class="token-bar-track">
+            <div class="token-bar-fill" :style="{ width: tokenRatioWidth(win.limit) }" />
+          </div>
+        </div>
+      </div>
+
+      <div class="tool-col">
+        <label class="tool-label" for="token-in">粘贴文章、提示词或源码</label>
+        <textarea
+          id="token-in"
+          v-model="tokenInput"
+          class="tool-code"
+          rows="10"
+          spellcheck="false"
+          placeholder="粘贴任意文本或代码，实时计算中英文 Token 估算与主流模型上下文占用..."
+        />
+      </div>
+    </section>
+
+    <!-- 6. 实战 Prompt 模板库 -->
+    <section v-else-if="activeTab === 'prompt'" class="paper-card tool-panel">
+      <div class="prompt-tabs">
+        <button
+          v-for="(tpl, idx) in PROMPT_TEMPLATES"
+          :key="tpl.id"
+          type="button"
+          class="prompt-pick-btn"
+          :class="{ active: activePromptIdx === idx }"
+          @click="selectPrompt(idx)"
+        >
+          <strong>{{ tpl.title }}</strong>
+          <span>{{ tpl.desc }}</span>
+        </button>
+      </div>
+
+      <div class="tool-split" style="margin-top:18px">
+        <div class="tool-box">
+          <h2 class="tool-subhead">按需填写参数（留空则保留占位符）</h2>
+          <div v-for="field in currentPrompt.fields" :key="field.key" class="tool-col">
+            <label class="tool-label" :for="`pf-${field.key}`">{{ field.label }}</label>
+            <textarea
+              v-if="field.multiline"
+              :id="`pf-${field.key}`"
+              v-model="promptValues[field.key]"
+              class="tool-code"
+              rows="4"
+              :placeholder="field.placeholder"
+            />
+            <input
+              v-else
+              :id="`pf-${field.key}`"
+              v-model="promptValues[field.key]"
+              type="text"
+              class="tool-input"
+              :placeholder="field.placeholder"
+            >
+          </div>
+        </div>
+
+        <div class="tool-col">
+          <div class="tool-toolbar" style="margin-bottom:4px">
+            <label class="tool-label" for="prompt-preview">生成结果（可直接复制给任意 AI）</label>
+            <button type="button" class="btn tool-btn tool-push" @click="copyText(renderedPrompt, '已复制完整 Prompt')">一键复制 Prompt</button>
+          </div>
+          <textarea
+            id="prompt-preview"
+            :value="renderedPrompt"
+            class="tool-code"
+            rows="15"
+            spellcheck="false"
+            readonly
+          />
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. 正则实时测试 -->
     <section v-else class="paper-card tool-panel">
       <div class="tool-toolbar">
         <span class="muted" style="font-size:13px">常用预设：</span>
@@ -248,7 +361,7 @@
 <script setup lang="ts">
 useSeoMeta({
   title: '开发工具箱 - 梦伟栈',
-  description: '梦伟栈常用在线开发工具箱：JSON 格式化与生成 Java 实体类、时间戳互转、SQL IN 批量拼接、Base64/URL/Unicode 编解码、正则实时测试。',
+  description: '梦伟栈常用在线开发工具箱：JSON 格式化与生成 Java 实体类、时间戳互转、SQL IN 批量拼接、Base64/URL/Unicode 编解码、Token 估算、实战 Prompt 模板库与正则测试。',
 })
 
 const TABS = [
@@ -256,6 +369,8 @@ const TABS = [
   { id: 'time', label: '时间戳互转' },
   { id: 'sql', label: 'SQL IN 拼接' },
   { id: 'codec', label: '编解码' },
+  { id: 'token', label: 'Token 估算' },
+  { id: 'prompt', label: '实战 Prompt 库' },
   { id: 'regex', label: '正则测试' },
 ] as const
 
@@ -585,4 +700,177 @@ const regexResult = computed(() => {
     return { error: '正则语法错误：' + (e?.message || ''), matches: [] as string[], segments: [{ text, hit: false }] }
   }
 })
+
+// ---- 6. Token 估算与上下文预算 ----
+const tokenInput = ref(`请帮我审查下面这段 Spring Boot 订单支付逻辑，重点排查并发扣减库存、事务传播边界和空指针风险。`)
+const TOKEN_WINDOWS = [
+  { label: '128K（DeepSeek / GPT）', limit: 128_000 },
+  { label: '200K（Claude）', limit: 200_000 },
+  { label: '1M（Gemini）', limit: 1_000_000 },
+]
+
+const tokenStats = computed(() => {
+  const s = tokenInput.value || ''
+  if (!s) return { chars: 0, lines: 0, cjk: 0, words: 0, tokens: 0 }
+  const chars = s.length
+  const lines = s.split(/\r?\n/).length
+  const cjk = (s.match(/[\u4e00-\u9fff\u3400-\u4dbf]/g) || []).length
+  const latinWords = (s.match(/[A-Za-z0-9_]+/g) || []).length
+  const nonSpace = s.replace(/\s/g, '').length
+  const otherChars = Math.max(0, nonSpace - cjk - (s.match(/[A-Za-z0-9_]/g) || []).length)
+  // 常见 BPE 分词近似：汉字约 1.5 token/字，英文词/标识符约 1.3 token/词，符号约 0.5 token/字
+  const tokens = Math.max(1, Math.round(cjk * 1.5 + latinWords * 1.3 + otherChars * 0.55))
+  return { chars, lines, cjk, words: latinWords, tokens }
+})
+
+function tokenRatioText(limit: number): string {
+  const pct = (tokenStats.value.tokens / limit) * 100
+  if (pct === 0) return '0%'
+  return pct < 0.01 ? '<0.01%' : `${pct.toFixed(2)}%`
+}
+function tokenRatioWidth(limit: number): string {
+  const pct = Math.min(100, (tokenStats.value.tokens / limit) * 100)
+  return `${pct > 0 ? Math.max(1.5, pct) : 0}%`
+}
+function loadTokenSample() {
+  tokenInput.value = `@Service
+public class OrderService {
+    @Transactional(rollbackFor = Exception.class)
+    public void payOrder(Long orderId) {
+        Order order = orderMapper.selectById(orderId);
+        if (order == null || order.getStatus() != 0) {
+            throw new IllegalStateException("订单状态异常");
+        }
+        stockService.deduct(order.getSkuId(), order.getQuantity());
+        orderMapper.markPaid(orderId);
+    }
+}`
+}
+
+// ---- 7. 实战 Prompt 模板库 ----
+interface PromptField {
+  key: string
+  label: string
+  placeholder: string
+  multiline?: boolean
+}
+interface PromptTemplate {
+  id: string
+  title: string
+  desc: string
+  fields: PromptField[]
+  build: (v: Record<string, string>) => string
+}
+
+const PROMPT_TEMPLATES: PromptTemplate[] = [
+  {
+    id: 'review',
+    title: 'Java 代码审查',
+    desc: '排查事务、并发锁、空指针与边界异常',
+    fields: [
+      { key: 'scene', label: '业务场景', placeholder: '例如：高并发订单支付回调接口' },
+      { key: 'focus', label: '重点检查项', placeholder: '例如：事务自调用、锁粒度、幂等性、NPE' },
+      { key: 'code', label: '待审查代码', placeholder: '粘贴方法或类代码...', multiline: true },
+    ],
+    build: v => `你是一位资深 Java 后端架构师，请对以下【${v.scene || '业务模块'}】代码做严格的代码审查。
+
+重点排查方向：${v.focus || '事务传播边界、并发安全与锁粒度、幂等性、空指针与异常吞没、资源泄漏'}。
+
+请按以下格式输出，不要泛泛而谈：
+1. **高危缺陷（必须修）**：指出具体行号/逻辑、触发条件与修复代码；
+2. **中低风险（建议优化）**：性能、可读性或扩展性改进；
+3. **补充测试建议**：列出 3 条最容易漏测的边界用例。
+
+待审代码：
+\`\`\`java
+${v.code || '// 在这里粘贴待审查代码'}
+\`\`\``,
+  },
+  {
+    id: 'mysql',
+    title: 'MySQL 慢 SQL 诊断',
+    desc: '结合表结构与 EXPLAIN 定位索引失效',
+    fields: [
+      { key: 'sql', label: '慢 SQL 语句', placeholder: '粘贴慢查询 SQL...', multiline: true },
+      { key: 'schema', label: '表结构与现有索引', placeholder: '例如：CREATE TABLE 或 SHOW INDEX 结果', multiline: true },
+      { key: 'explain', label: 'EXPLAIN 输出（可选）', placeholder: '粘贴 EXPLAIN / EXPLAIN ANALYZE 结果', multiline: true },
+    ],
+    build: v => `请作为 MySQL 数据库内核与调优专家，诊断下面这条慢 SQL：
+
+### 1. 慢 SQL
+\`\`\`sql
+${v.sql || '-- 粘贴慢查询 SQL'}
+\`\`\`
+
+### 2. 表结构与现有索引
+\`\`\`sql
+${v.schema || '-- 粘贴表结构 / 索引定义'}
+\`\`\`
+
+### 3. EXPLAIN 执行计划
+\`\`\`
+${v.explain || '（如未提供，请先基于索引推演执行计划）'}
+\`\`\`
+
+请直接给出：
+1. 为什么慢（是否触发隐式转换、最左前缀断裂、回表过多或 filesort）；
+2. 改写后的 SQL 或新增联合索引方案（说明字段顺序理由）；
+3. 上线前如何用 EXPLAIN 验证收益。`,
+  },
+  {
+    id: 'refactor',
+    title: '遗留代码安全重构',
+    desc: '先建测试护栏，分步小步快跑防回归',
+    fields: [
+      { key: 'goal', label: '重构目标', placeholder: '例如：拆分 500 行大方法，解耦第三方支付调用' },
+      { key: 'guard', label: '不可破坏的旧行为', placeholder: '例如：对外 HTTP 返回字段、错误码与日志格式保持兼容' },
+      { key: 'code', label: '现有代码', placeholder: '粘贴需要重构的代码...', multiline: true },
+    ],
+    build: v => `我要重构一段线上遗留代码，请严格遵守“先保兼容、再拆结构”的原则：
+
+- **重构目标**：${v.goal || '提升可读性与可测试性，消除重复逻辑'}
+- **必须保持的兼容红线**：${v.guard || '外部接口入参/出参结构、状态码与既有业务语义完全不变'}
+
+请分三步回答：
+1. 先列出至少 5 条回归测试场景（覆盖正常流 + 关键异常分支）；
+2. 给出最小改动路径的重构步骤（每步可独立编译验证）；
+3. 输出重构后的清晰代码，并标注改动风险点。
+
+现有代码：
+\`\`\`
+${v.code || '// 在这里粘贴遗留代码'}
+\`\`\``,
+  },
+  {
+    id: 'interview',
+    title: '后端模拟面试官',
+    desc: '深挖源码与生产场景，逐题追问点评',
+    fields: [
+      { key: 'role', label: '目标岗位与年限', placeholder: '例如：Java 高级后端（5年经验）' },
+      { key: 'topic', label: '考察专题', placeholder: '例如：MySQL 锁与 MVCC、Redis 高可用、JVM G1' },
+      { key: 'weak', label: '想重点强化方向', placeholder: '例如：线上故障排查思路与高并发压测' },
+    ],
+    build: v => `请你扮演一线互联网大厂的后端技术面试官，对我进行一对一模拟面试：
+
+- **目标岗位**：${v.role || 'Java 后端开发工程师'}
+- **本次专题**：${v.topic || 'Java 并发、MySQL 底层原理、Redis 缓存架构'}
+- **重点强化**：${v.weak || '从真实生产故障出发深挖底层原理'}
+
+面试规则：
+1. 每次只问 **1 个问题**，等我回答后再追问细节（最多追问 2 轮）；
+2. 追问结束后给出简短评分（原理准确度 / 实战深度）和参考回答要点；
+3. 拒绝背诵型八股，优先结合真实线上场景提问。
+
+请直接开始第 1 题。`,
+  },
+]
+
+const activePromptIdx = ref(0)
+const promptValues = reactive<Record<string, string>>({})
+const currentPrompt = computed(() => PROMPT_TEMPLATES[activePromptIdx.value] || PROMPT_TEMPLATES[0]!)
+function selectPrompt(idx: number) {
+  activePromptIdx.value = idx
+}
+const renderedPrompt = computed(() => currentPrompt.value.build(promptValues))
 </script>
+
