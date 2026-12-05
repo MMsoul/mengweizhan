@@ -5,7 +5,7 @@ export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig()
   const apiBase = (config.public.apiBase as string) || 'http://127.0.0.1:18080'
   const siteUrl = (config.public.siteUrl as string) || 'https://www.mengweizhan.com'
-  const fixed = ['/', '/subject', '/sort', '/question']
+  const fixed = ['/', '/subject', '/sort', '/tools', '/about']
   const urls = fixed.map(p => ({ loc: `${siteUrl}${p}`, lastmod: new Date().toISOString().slice(0, 10) }))
   try {
     // 分页拉全部已发布文章；每页 100，上限 50 页（5000 篇）防死循环
