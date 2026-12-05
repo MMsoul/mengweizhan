@@ -40,7 +40,8 @@
         <div class="article-layout">
           <div>
             <ArticleBlocks :blocks="blocks" :full-minutes="minutes" :alt-fallback="blog.blogTitle" />
-            <p style="text-align:center;color:var(--muted);margin:36px 0">— 本文完 —</p>
+            <p style="text-align:center;color:var(--muted);margin:36px 0 24px">— 本文完 —</p>
+            <WechatCard variant="wide" />
             <nav v-if="prevPost || nextPost" class="prev-next" aria-label="上一篇 / 下一篇">
               <NuxtLink v-if="prevPost" :to="`/info/${prevPost.oid}`" class="prev-next-link">← 上一篇：{{ prevPost.blogTitle }}</NuxtLink>
               <span v-else />

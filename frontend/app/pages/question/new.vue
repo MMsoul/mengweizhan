@@ -21,6 +21,9 @@
 
 <script setup lang="ts">
 import { isLoggedIn, useApi } from '~/composables/useApi'
+
+useSeoMeta({ robots: 'noindex, follow' })
+
 const { post } = useApi()
 const loggedIn = ref(false)
 const showLogin = ref(false)

@@ -32,6 +32,8 @@ import type { Question } from '~/composables/useApi'
 import { unpackList, useApi } from '~/composables/useApi'
 import { formatDate } from '~/utils/site'
 
+useSeoMeta({ robots: 'noindex, follow' })
+
 const { get } = useApi()
 const pageSize = 15
 const page = ref(1)

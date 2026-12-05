@@ -18,6 +18,8 @@ import type { Question } from '~/composables/useApi'
 import { useApi } from '~/composables/useApi'
 import { formatDate } from '~/utils/site'
 
+useSeoMeta({ robots: 'noindex, follow' })
+
 const route = useRoute()
 const { get } = useApi()
 const question = ref<Question | null>(null)
