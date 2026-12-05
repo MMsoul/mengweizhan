@@ -18,7 +18,8 @@ export default defineEventHandler(async (event) => {
         const loc = `${siteUrl}/info/${b.oid}`
         if (seen.has(loc)) continue
         seen.add(loc)
-        urls.push({ loc, lastmod: (b.updateTime || b.createTime || '').slice(0, 10) || new Date().toISOString().slice(0, 10) })
+        const lastmod = String(b.updateTime || b.update_time || b.createTime || b.create_time || '').slice(0, 10) || new Date().toISOString().slice(0, 10)
+        urls.push({ loc, lastmod })
       }
       if (items.length < 100) break
     }
