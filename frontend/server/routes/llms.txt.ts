@@ -28,15 +28,18 @@ export default defineEventHandler(async (event) => {
   try {
     const subData: any = await $fetch(`${apiBase}/api/subjects`)
     const subjects = subData?.items ?? subData?.records ?? subData?.list ?? (Array.isArray(subData) ? subData : [])
-    if (subjects.length) {
-      lines.push('', '## 精选专栏', '')
-      for (const s of subjects) {
-        const name = String(s.subjectName || s.name || '').trim()
-        if (!name || !s.uid) continue
-        const summary = String(s.summary || '').replace(/\s+/g, ' ').trim()
-        const countPart = s.itemsCount != null ? `（共 ${s.itemsCount} 篇）` : ''
-        lines.push(`- [${name}](${siteUrl}/subject/${s.uid})${summary ? `: ${summary}` : ''}${countPart}`)
-      }
+    const subjectLines: string[] = []
+    for (const s of subjects) {
+      // Nitro 服务端直连后端跳过前端 useApi().normalizeKeys()，需兼容原始 snake_case 字段
+      const name = String(s.subjectName || s.subject_name || s.name || '').replace(/\s+/g, ' ').trim()
+      if (!name || !s.uid) continue
+      const summary = String(s.summary || '').replace(/\s+/g, ' ').trim()
+      const itemsCount = s.itemsCount ?? s.items_count
+      const countPart = itemsCount != null ? `（共 ${itemsCount} 篇）` : ''
+      subjectLines.push(`- [${name}](${siteUrl}/subject/${s.uid})${summary ? `: ${summary}` : ''}${countPart}`)
+    }
+    if (subjectLines.length) {
+      lines.push('', `## 精选专栏（共 ${subjectLines.length} 个）`, '', ...subjectLines)
     }
   } catch { /* 后端不可用时降级输出固定导航 */ }
 
@@ -52,10 +55,10 @@ export default defineEventHandler(async (event) => {
         const url = `${siteUrl}/info/${b.oid}`
         if (seen.has(url)) continue
         seen.add(url)
-        const title = String(b.blogTitle || '').replace(/\s+/g, ' ').trim()
+        const title = String(b.blogTitle || b.title || '').replace(/\s+/g, ' ').trim()
         if (!title) continue
-        const summary = String(b.blogSummary || '').replace(/\s+/g, ' ').trim()
-        const date = String(b.createTime || '').slice(0, 10)
+        const summary = String(b.blogSummary || b.summary || '').replace(/\s+/g, ' ').trim()
+        const date = String(b.createTime || b.create_time || '').slice(0, 10)
         const suffix = [summary, date ? `(${date})` : ''].filter(Boolean).join(' ')
         articleLines.push(`- [${title}](${url})${suffix ? `: ${suffix}` : ''}`)
       }
