@@ -11,7 +11,8 @@
           <NuxtLink to="/">首页</NuxtLink>
           <NuxtLink to="/subject">专栏</NuxtLink>
           <NuxtLink to="/sort">分类</NuxtLink>
-          <NuxtLink to="/question">问答</NuxtLink>
+          <NuxtLink to="/tools">工具</NuxtLink>
+          <NuxtLink to="/about">关于</NuxtLink>
         </nav>
       </div>
       <p class="beian">本站属于个人学习与分享平台<template v-if="recordNum"> · {{ recordNum }}</template></p>

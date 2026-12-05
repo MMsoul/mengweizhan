@@ -6,7 +6,7 @@
           <button class="modal-close" type="button" aria-label="关闭" @click="close"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg></button>
           <img class="login-modal-logo" :src="'/logo.png'" alt="梦伟栈" width="56" height="56">
           <h2 class="login-modal-title">登录梦伟栈</h2>
-          <p class="login-modal-sub">登录你的梦伟栈账号，发表评论、参与问答、管理个人资料。暂未开放注册，如需账号请联系站长。</p>
+          <p class="login-modal-sub">登录你的梦伟栈账号，发表评论、创作文章、管理个人资料。暂未开放注册，如需账号请联系站长。</p>
           <form @submit.prevent="submit">
             <label for="modal-username">用户名</label>
             <input id="modal-username" ref="userInput" v-model="username" type="text" autocomplete="username" required>

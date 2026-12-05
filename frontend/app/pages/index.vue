@@ -21,10 +21,10 @@
             <div class="profile-stats">
               <span><b>{{ sideLoaded ? (totalAll || total) : '–' }}</b> 文章</span>
               <span><b>{{ sideLoaded ? totalReads.toLocaleString('en-US') : '–' }}</b> 阅读</span>
-              <span><b>{{ sideLoaded ? totalQuestions : '–' }}</b> 问答</span>
+              <span><b>{{ sideLoaded ? subjects.length : '–' }}</b> 专栏</span>
             </div>
             <div class="profile-actions">
-              <NuxtLink to="/question" class="profile-btn-primary">去问答区聊聊</NuxtLink>
+              <NuxtLink to="/tools" class="profile-btn-primary">开发工具箱</NuxtLink>
               <button type="button" class="profile-btn-ghost" @click="toggleTheme">换个天色</button>
             </div>
           </div>
@@ -99,7 +99,7 @@
             </div>
             <p class="profile-bio">{{ summary || '共同学习 · 乐于分享 · 拥抱开源。' }}</p>
             <div class="profile-actions">
-              <NuxtLink to="/question" class="profile-btn-primary">去问答区聊聊</NuxtLink>
+              <NuxtLink to="/tools" class="profile-btn-primary">开发工具箱</NuxtLink>
               <button type="button" class="profile-btn-ghost" @click="toggleTheme">换个天色</button>
             </div>
           </section>
@@ -147,18 +147,6 @@
             </div>
           </section>
 
-          <section v-if="topQuestions.length" class="paper-card widget">
-            <div class="widget-head">
-              <h3>最新问答</h3>
-              <NuxtLink to="/question" class="widget-more">全部 →</NuxtLink>
-            </div>
-            <ul class="simple-link-list">
-              <li v-for="q in topQuestions" :key="q.uid">
-                <NuxtLink :to="`/question/${q.oid ?? q.uid}`">{{ q.title }}</NuxtLink>
-              </li>
-            </ul>
-          </section>
-
           <section v-if="authorRank.length > 1" class="paper-card widget">
             <h3>作者排行</h3>
             <ol class="rank-list">
@@ -183,7 +171,7 @@
 </template>
 
 <script setup lang="ts">
-import type { BlogListItem, BlogSort, Question, Subject, Tag } from '~/composables/useApi'
+import type { BlogListItem, BlogSort, Subject, Tag } from '~/composables/useApi'
 import { unpackList, useApi } from '~/composables/useApi'
 
 const { get } = useApi()
@@ -201,7 +189,6 @@ const blogs = ref<BlogListItem[]>([])
 const total = ref(0)
 const totalAll = ref(0)
 const totalReads = ref(0)
-const totalQuestions = ref(0)
 const authorRank = ref<{ name: string; count: number }[]>([])
 const sorts = ref<BlogSort[]>([])
 // 各分类已发布文章数（由 loadSide 的 size=200 全量列表汇总；项 23：0 篇的分类不在 pill 里显示）
@@ -209,11 +196,10 @@ const sortCounts = ref<Record<string, number>>({})
 const visibleSorts = computed(() => sideLoaded.value ? sorts.value.filter(s => (sortCounts.value[s.uid] ?? 0) > 0 || activeSort.value === s.uid) : sorts.value)
 const tags = ref<Tag[]>([])
 const subjects = ref<Subject[]>([])
-const topQuestions = ref<Question[]>([])
 const topClicked = ref<BlogListItem[]>([])
 const links = ref<{ uid: string; title: string; url: string }[]>([])
 const error = ref('')
-// 加载完成标志：Hero 统计与“共 X 篇”在数据回来前显示 “–”，不先闪 0（项 20）
+// 加载完成标志：统计与“共 X 篇”在数据回来前显示 “–”，不先闪 0（项 20）
 const sideLoaded = ref(false)
 const listReady = ref(false)
 
@@ -256,11 +242,10 @@ async function loadList() {
 }
 
 async function loadSide() {
-  const [sortsR, tagsR, subjectsR, questionsR, blogsR, settingsR] = await Promise.allSettled([
+  const [sortsR, tagsR, subjectsR, blogsR, settingsR] = await Promise.allSettled([
     get('/sorts'),
     get('/tags'),
     get('/subjects'),
-    get('/questions', { page: 1, size: 5 }),
     get('/blogs', { status: 1, page: 1, size: 200 }),
     get<any>('/settings'),
   ])
@@ -268,11 +253,6 @@ async function loadSide() {
     if (sortsR.status === 'fulfilled') sorts.value = unpackList<BlogSort>(sortsR.value).items
     if (tagsR.status === 'fulfilled') tags.value = unpackList<Tag>(tagsR.value).items
     if (subjectsR.status === 'fulfilled') subjects.value = unpackList<Subject>(subjectsR.value).items
-    if (questionsR.status === 'fulfilled') {
-      const { items, total: t } = unpackList<Question>(questionsR.value)
-      topQuestions.value = items
-      totalQuestions.value = t
-    }
     if (blogsR.status === 'fulfilled') {
       const { items, total: t } = unpackList<BlogListItem>(blogsR.value)
       totalAll.value = t || items.length

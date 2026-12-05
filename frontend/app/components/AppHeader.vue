@@ -10,7 +10,8 @@
         <NuxtLink to="/" :class="{ active: route.path === '/' }" @click="navOpen = false">首页</NuxtLink>
         <NuxtLink to="/subject" :class="{ active: route.path.startsWith('/subject') }" @click="navOpen = false">专栏</NuxtLink>
         <NuxtLink to="/sort" :class="{ active: route.path.startsWith('/sort') }" @click="navOpen = false">分类</NuxtLink>
-        <NuxtLink to="/question" :class="{ active: route.path.startsWith('/question') }" @click="navOpen = false">问答</NuxtLink>
+        <NuxtLink to="/tools" :class="{ active: route.path.startsWith('/tools') }" @click="navOpen = false">工具</NuxtLink>
+        <NuxtLink to="/about" :class="{ active: route.path.startsWith('/about') }" @click="navOpen = false">关于</NuxtLink>
 
         <div class="nav-mobile-only">
           <form class="search" role="search" @submit.prevent="submitSearch">
@@ -32,7 +33,7 @@
           <div class="mobile-auth">
             <template v-if="loggedIn">
               <NuxtLink to="/admin" class="mobile-cta" @click="navOpen = false">写文章</NuxtLink>
-              <NuxtLink to="/question/new" @click="navOpen = false">发起问答</NuxtLink>
+              <NuxtLink to="/admin/dashboard" @click="navOpen = false">创作与后台</NuxtLink>
               <button type="button" @click="navOpen = false; showPwd = true">修改密码</button>
               <button type="button" class="danger-link" @click="logout">退出登录</button>
             </template>
@@ -77,7 +78,6 @@
                 <strong>{{ userName || '伟伟爱编程' }}</strong>
                 <small>梦伟栈站长</small>
               </div>
-              <NuxtLink to="/question/new" role="menuitem" @click="userMenuOpen = false">发起问答</NuxtLink>
               <NuxtLink to="/admin/dashboard" role="menuitem" @click="userMenuOpen = false">创作与后台</NuxtLink>
               <button type="button" role="menuitem" @click="userMenuOpen = false; showPwd = true">修改密码</button>
               <hr>
