@@ -24,8 +24,8 @@
  */
 package com.mengweizhan.blog.controller;
 
-import com.mengweizhan.blog.controller.SubjectController;
-import com.mengweizhan.blog.entity.Blog;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.mengweizhan.blog.dto.BlogMetaRow;
 import com.mengweizhan.blog.entity.Picture;
 import com.mengweizhan.blog.entity.Subject;
 import com.mengweizhan.blog.entity.SubjectItem;
@@ -33,10 +33,12 @@ import com.mengweizhan.blog.repository.BlogRepository;
 import com.mengweizhan.blog.repository.PictureRepository;
 import com.mengweizhan.blog.repository.SubjectItemRepository;
 import com.mengweizhan.blog.repository.SubjectRepository;
-import com.mengweizhan.blog.service.BlogService;
+import com.mengweizhan.blog.service.CacheService;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -49,6 +51,8 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping(value={"/api/subjects"})
 public class SubjectController {
+    private static final Duration SUBJECT_CACHE_TTL = Duration.ofMinutes(2L);
+
     public record SubjectDetail(Subject subject, List<SubjectBlogItem> items) {
     }
 
@@ -59,20 +63,25 @@ public class SubjectController {
     private final SubjectItemRepository items;
     private final BlogRepository blogs;
     private final PictureRepository pictures;
+    private final CacheService cache;
 
-    public SubjectController(SubjectRepository subjects, SubjectItemRepository items, BlogRepository blogs, PictureRepository pictures) {
+    public SubjectController(SubjectRepository subjects, SubjectItemRepository items, BlogRepository blogs, PictureRepository pictures, CacheService cache) {
         this.subjects = subjects;
         this.items = items;
         this.blogs = blogs;
         this.pictures = pictures;
+        this.cache = cache;
     }
 
     @GetMapping
     public List<Subject> list() {
-        List<Subject> list = this.subjects.findByStatusOrderBySortAsc(Integer.valueOf(1));
-        this.fillComputedClickCounts(list);
-        this.fillItemsCounts(list);
-        return list;
+        String key = "subject:list:v" + this.cache.version("subjects");
+        return this.cache.getCached(key, new TypeReference<List<Subject>>() {}, SUBJECT_CACHE_TTL, () -> {
+            List<Subject> list = this.subjects.findByStatusOrderBySortAsc(Integer.valueOf(1));
+            this.fillComputedClickCounts(list);
+            this.fillItemsCounts(list);
+            return list;
+        });
     }
 
     private void fillComputedClickCounts(List<Subject> list) {
@@ -105,26 +114,50 @@ public class SubjectController {
 
     @GetMapping(value={"/{uid}"})
     public SubjectDetail detail(@PathVariable String uid) {
-        Subject subject = (Subject)this.subjects.findById(uid).orElseThrow(() -> new ResponseStatusException((HttpStatusCode)HttpStatus.NOT_FOUND, "\u4e13\u9898\u4e0d\u5b58\u5728"));
-        this.fillComputedClickCounts(List.of(subject));
-        this.fillItemsCounts(List.of(subject));
-        List<SubjectItem> raw = this.items.findBySubjectUidOrderBySortAsc(uid);
-        List<Blog> found = raw.stream().map(it -> it.blog_uid == null ? null : (Blog)this.blogs.findByUid(it.blog_uid).orElse(null)).collect(Collectors.toList());
-        List<String> uids = found.stream().map(b -> b == null ? null : b.file_uid).filter(u -> u != null && !u.isBlank()).distinct().collect(Collectors.toList());
-        HashMap<String, String> covers = new HashMap<String, String>();
-        if (!uids.isEmpty()) {
-            for (Picture p : this.pictures.findAllById(uids)) {
-                if (p.url == null || p.url.isBlank()) continue;
-                covers.put(p.uid, p.url);
+        String key = "subject:detail:v" + this.cache.version("subjects") + ":" + uid;
+        return this.cache.getCached(key, SubjectDetail.class, SUBJECT_CACHE_TTL, () -> {
+            Subject subject = (Subject)this.subjects.findById(uid).orElseThrow(() -> new ResponseStatusException((HttpStatusCode)HttpStatus.NOT_FOUND, "专题不存在"));
+            this.fillComputedClickCounts(List.of(subject));
+            this.fillItemsCounts(List.of(subject));
+            List<SubjectItem> raw = this.items.findBySubjectUidOrderBySortAsc(uid);
+            List<String> blogUids = raw.stream()
+                    .map(it -> it.blog_uid)
+                    .filter(u -> u != null && !u.isBlank())
+                    .distinct()
+                    .collect(Collectors.toList());
+            Map<String, BlogMetaRow> byUid = new HashMap<>();
+            if (!blogUids.isEmpty()) {
+                for (BlogMetaRow row : this.blogs.findLightByUidIn(blogUids)) {
+                    byUid.put(row.uid(), row);
+                }
             }
-        }
-        ArrayList<SubjectBlogItem> list = new ArrayList<SubjectBlogItem>();
-        for (int i = 0; i < raw.size(); ++i) {
-            Blog b2 = (Blog)found.get(i);
-            if (b2 != null && !BlogService.isPublished((Blog)b2)) continue;
-            list.add(new SubjectBlogItem(((SubjectItem)raw.get((int)i)).uid, ((SubjectItem)raw.get((int)i)).blog_uid, b2 == null ? null : b2.oid, b2 == null ? null : b2.title, ((SubjectItem)raw.get((int)i)).sort, b2 == null ? null : (String)covers.get(b2.file_uid)));
-        }
-        return new SubjectDetail(subject, list);
+            List<String> fileUids = byUid.values().stream()
+                    .map(BlogMetaRow::file_uid)
+                    .filter(u -> u != null && !u.isBlank())
+                    .distinct()
+                    .collect(Collectors.toList());
+            HashMap<String, String> covers = new HashMap<String, String>();
+            if (!fileUids.isEmpty()) {
+                for (Picture p : this.pictures.findAllById(fileUids)) {
+                    if (p.url == null || p.url.isBlank()) continue;
+                    covers.put(p.uid, p.url);
+                }
+            }
+            ArrayList<SubjectBlogItem> list = new ArrayList<SubjectBlogItem>();
+            for (SubjectItem item : raw) {
+                BlogMetaRow b2 = item.blog_uid == null ? null : byUid.get(item.blog_uid);
+                if (b2 != null && !b2.isPublished()) continue;
+                list.add(new SubjectBlogItem(
+                        item.uid,
+                        item.blog_uid,
+                        b2 == null ? null : b2.oid(),
+                        b2 == null ? null : b2.title(),
+                        item.sort,
+                        b2 == null ? null : covers.get(b2.file_uid())));
+            }
+            return new SubjectDetail(subject, list);
+        });
     }
 }
+
 

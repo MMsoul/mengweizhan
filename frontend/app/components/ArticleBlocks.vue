@@ -11,8 +11,15 @@
       <blockquote v-else-if="block.type === 'quote'" v-html="block.html" />
       <CheckList v-else-if="block.type === 'checklist'" :items="block.items" />
       <DiagramBlock v-else-if="block.type === 'diagram'" :title="block.title" :description="block.description" />
-      <figure v-else-if="block.type === 'image'">
-        <img :src="block.src" :alt="block.caption || altFallback || '文章配图'">
+      <figure v-else-if="block.type === 'image'" class="article-figure" :class="{ 'is-loaded': loadedImgs[i] }">
+        <img
+          :src="block.src"
+          :alt="block.caption || altFallback || '文章配图'"
+          loading="lazy"
+          decoding="async"
+          @load="markLoaded(i)"
+          @error="markLoaded(i)"
+        >
         <figcaption v-if="block.caption">{{ block.caption }}</figcaption>
       </figure>
       <div v-else-if="block.type === 'html'" v-html="block.html" />
@@ -22,5 +29,11 @@
 
 <script setup lang="ts">
 import type { Block } from '~/utils/contentBlocks'
+
 defineProps<{ blocks: Block[]; fullMinutes?: number; altFallback?: string }>()
+const loadedImgs = reactive<Record<number, boolean>>({})
+
+function markLoaded(idx: number) {
+  loadedImgs[idx] = true
+}
 </script>

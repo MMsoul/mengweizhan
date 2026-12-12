@@ -12,17 +12,24 @@
  */
 package com.mengweizhan.blog.repository;
 
+import com.mengweizhan.blog.dto.BlogListItem;
+import com.mengweizhan.blog.dto.BlogMetaRow;
 import com.mengweizhan.blog.entity.Blog;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface BlogRepository
 extends JpaRepository<Blog, Integer> {
+    String LIST_SELECT = "SELECT new com.mengweizhan.blog.dto.BlogListItem(b.oid, b.uid, b.title, b.summary, b.tag_uids, b.click_count, b.collect_count, b.file_uid, b.status, b.create_time, b.update_time, b.author, b.blog_sort_uid, b.is_original, b.praise_count, b.comment_count) FROM Blog b ";
+    String META_SELECT = "SELECT new com.mengweizhan.blog.dto.BlogMetaRow(b.oid, b.uid, b.title, b.blog_sort_uid, b.file_uid, b.click_count, b.author, b.status, b.is_publish, b.create_time) FROM Blog b ";
+
     @Query(value="SELECT b FROM Blog b WHERE b.status = :status ORDER BY b.sort ASC, b.create_time DESC")
     public Page<Blog> findByStatus(@Param(value="status") Integer var1, Pageable var2);
 
@@ -41,6 +48,43 @@ extends JpaRepository<Blog, Integer> {
     @Query(value="SELECT b FROM Blog b WHERE b.status = :status AND b.tag_uids LIKE %:tagUid% AND (b.title LIKE CONCAT('%', :keyword, '%') OR b.summary LIKE CONCAT('%', :keyword, '%') OR b.content LIKE CONCAT('%', :keyword, '%')) ORDER BY b.sort ASC, b.create_time DESC")
     public Page<Blog> findByStatusAndTagUidAndKeyword(@Param(value="status") Integer var1, @Param(value="tagUid") String var2, @Param(value="keyword") String var3, Pageable var4);
 
+    @Query(value=LIST_SELECT + "WHERE b.status = :status ORDER BY b.sort ASC, b.create_time DESC",
+           countQuery="SELECT COUNT(b) FROM Blog b WHERE b.status = :status")
+    public Page<BlogListItem> findListByStatus(@Param(value="status") Integer status, Pageable pageable);
+
+    @Query(value=LIST_SELECT + "WHERE b.status = :status AND b.blog_sort_uid = :sortUid ORDER BY b.sort ASC, b.create_time DESC",
+           countQuery="SELECT COUNT(b) FROM Blog b WHERE b.status = :status AND b.blog_sort_uid = :sortUid")
+    public Page<BlogListItem> findListByStatusAndBlogSortUid(@Param(value="status") Integer status, @Param(value="sortUid") String sortUid, Pageable pageable);
+
+    @Query(value=LIST_SELECT + "WHERE b.status = :status AND b.tag_uids LIKE CONCAT('%', :tagUid, '%') ORDER BY b.sort ASC, b.create_time DESC",
+           countQuery="SELECT COUNT(b) FROM Blog b WHERE b.status = :status AND b.tag_uids LIKE CONCAT('%', :tagUid, '%')")
+    public Page<BlogListItem> findListByStatusAndTagUid(@Param(value="status") Integer status, @Param(value="tagUid") String tagUid, Pageable pageable);
+
+    @Query(value=LIST_SELECT + "WHERE b.status = :status AND (b.title LIKE CONCAT('%', :keyword, '%') OR b.summary LIKE CONCAT('%', :keyword, '%') OR b.content LIKE CONCAT('%', :keyword, '%')) ORDER BY b.sort ASC, b.create_time DESC",
+           countQuery="SELECT COUNT(b) FROM Blog b WHERE b.status = :status AND (b.title LIKE CONCAT('%', :keyword, '%') OR b.summary LIKE CONCAT('%', :keyword, '%') OR b.content LIKE CONCAT('%', :keyword, '%'))")
+    public Page<BlogListItem> findListByStatusAndKeyword(@Param(value="status") Integer status, @Param(value="keyword") String keyword, Pageable pageable);
+
+    @Query(value=LIST_SELECT + "WHERE b.status = :status AND b.blog_sort_uid = :sortUid AND (b.title LIKE CONCAT('%', :keyword, '%') OR b.summary LIKE CONCAT('%', :keyword, '%') OR b.content LIKE CONCAT('%', :keyword, '%')) ORDER BY b.sort ASC, b.create_time DESC",
+           countQuery="SELECT COUNT(b) FROM Blog b WHERE b.status = :status AND b.blog_sort_uid = :sortUid AND (b.title LIKE CONCAT('%', :keyword, '%') OR b.summary LIKE CONCAT('%', :keyword, '%') OR b.content LIKE CONCAT('%', :keyword, '%'))")
+    public Page<BlogListItem> findListByStatusAndBlogSortUidAndKeyword(@Param(value="status") Integer status, @Param(value="sortUid") String sortUid, @Param(value="keyword") String keyword, Pageable pageable);
+
+    @Query(value=LIST_SELECT + "WHERE b.status = :status AND b.tag_uids LIKE CONCAT('%', :tagUid, '%') AND (b.title LIKE CONCAT('%', :keyword, '%') OR b.summary LIKE CONCAT('%', :keyword, '%') OR b.content LIKE CONCAT('%', :keyword, '%')) ORDER BY b.sort ASC, b.create_time DESC",
+           countQuery="SELECT COUNT(b) FROM Blog b WHERE b.status = :status AND b.tag_uids LIKE CONCAT('%', :tagUid, '%') AND (b.title LIKE CONCAT('%', :keyword, '%') OR b.summary LIKE CONCAT('%', :keyword, '%') OR b.content LIKE CONCAT('%', :keyword, '%'))")
+    public Page<BlogListItem> findListByStatusAndTagUidAndKeyword(@Param(value="status") Integer status, @Param(value="tagUid") String tagUid, @Param(value="keyword") String keyword, Pageable pageable);
+
+    @Query(value=META_SELECT + "WHERE b.status = 1 AND b.is_publish = 1 ORDER BY b.create_time DESC, b.oid DESC")
+    public List<BlogMetaRow> findLightPublishedMeta();
+
+    @Query(value=META_SELECT + "WHERE b.uid IN :uids")
+    public List<BlogMetaRow> findLightByUidIn(@Param(value="uids") Collection<String> uids);
+
+    @Modifying
+    @Query(value="UPDATE Blog b SET b.click_count = COALESCE(b.click_count, 0) + 1 WHERE b.oid = :oid")
+    public int incrementClickCount(@Param(value="oid") Integer oid);
+
+    @Query(value="SELECT COUNT(b) > 0 FROM Blog b WHERE b.oid = :oid AND b.status = 1 AND b.is_publish = 1")
+    public boolean isPublishedByOid(@Param(value="oid") Integer oid);
+
     @Query(value="SELECT b FROM Blog b WHERE (:status IS NULL OR b.status = :status) AND (:keyword IS NULL OR b.title LIKE CONCAT('%', :keyword, '%') OR b.summary LIKE CONCAT('%', :keyword, '%')) ORDER BY b.create_time DESC")
     public Page<Blog> findAdmin(@Param(value="status") Integer var1, @Param(value="keyword") String var2, Pageable var3);
 
@@ -55,4 +99,5 @@ extends JpaRepository<Blog, Integer> {
 
     public Optional<Blog> findByUid(String var1);
 }
+
 

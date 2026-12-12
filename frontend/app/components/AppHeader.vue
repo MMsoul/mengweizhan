@@ -1,17 +1,17 @@
 <template>
   <header class="site scrolled">
     <div class="inner">
-      <NuxtLink to="/" class="brand" @click="navOpen = false">
-        <img class="brand-mark" :src="'/logo.png'" alt="梦伟栈" width="32" height="32">
+      <NuxtLink to="/" class="brand" @click="navOpen = false" @mouseenter="prefetchNav('/')" @focus="prefetchNav('/')">
+        <img class="brand-mark" :src="'/logo.png'" alt="梦伟栈" width="32" height="32" decoding="async">
         <span class="brand-name">梦伟栈</span>
       </NuxtLink>
 
       <nav class="main" :class="{ open: navOpen }" aria-label="主导航">
-        <NuxtLink to="/" :class="{ active: route.path === '/' }" @click="navOpen = false">首页</NuxtLink>
-        <NuxtLink to="/subject" :class="{ active: route.path.startsWith('/subject') }" @click="navOpen = false">专栏</NuxtLink>
-        <NuxtLink to="/sort" :class="{ active: route.path.startsWith('/sort') }" @click="navOpen = false">分类</NuxtLink>
+        <NuxtLink to="/" :class="{ active: route.path === '/' }" @click="navOpen = false" @mouseenter="prefetchNav('/')" @focus="prefetchNav('/')">首页</NuxtLink>
+        <NuxtLink to="/subject" :class="{ active: route.path.startsWith('/subject') }" @click="navOpen = false" @mouseenter="prefetchNav('/subject')" @focus="prefetchNav('/subject')">专栏</NuxtLink>
+        <NuxtLink to="/sort" :class="{ active: route.path.startsWith('/sort') }" @click="navOpen = false" @mouseenter="prefetchNav('/sort')" @focus="prefetchNav('/sort')">分类</NuxtLink>
         <NuxtLink to="/tools" :class="{ active: route.path.startsWith('/tools') }" @click="navOpen = false">工具</NuxtLink>
-        <NuxtLink to="/about" :class="{ active: route.path.startsWith('/about') }" @click="navOpen = false">关于</NuxtLink>
+        <NuxtLink to="/about" :class="{ active: route.path.startsWith('/about') }" @click="navOpen = false" @mouseenter="prefetchNav('/about')" @focus="prefetchNav('/about')">关于</NuxtLink>
 
         <div class="nav-mobile-only">
           <form class="search" role="search" @submit.prevent="submitSearch">
@@ -107,6 +107,7 @@ import { clearToken, isLoggedIn } from '~/composables/useApi'
 
 const route = useRoute()
 const { theme, isManual, toggleTheme } = useTheme()
+const { prefetchNav } = useBlogStore()
 
 const isHome = computed(() => route.path === '/')
 const navOpen = ref(false)

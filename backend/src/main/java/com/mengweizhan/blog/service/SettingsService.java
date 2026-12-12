@@ -97,8 +97,9 @@ public class SettingsService {
     private final BlogService blogService;
     private final CommentService commentService;
     private final AdminService adminService;
+    private final CacheService cache;
 
-    public SettingsService(WebConfigRepository webConfigs, BlogLinkRepository links, SysLogRepository sysLogs, WebVisitRepository visits, BlogRepository blogs, CommentRepository comments, QuestionRepository questions, UserRepository users, PictureRepository pictures, BlogService blogService, CommentService commentService, AdminService adminService) {
+    public SettingsService(WebConfigRepository webConfigs, BlogLinkRepository links, SysLogRepository sysLogs, WebVisitRepository visits, BlogRepository blogs, CommentRepository comments, QuestionRepository questions, UserRepository users, PictureRepository pictures, BlogService blogService, CommentService commentService, AdminService adminService, CacheService cache) {
         this.webConfigs = webConfigs;
         this.links = links;
         this.sysLogs = sysLogs;
@@ -111,6 +112,7 @@ public class SettingsService {
         this.blogService = blogService;
         this.commentService = commentService;
         this.adminService = adminService;
+        this.cache = cache;
     }
 
     public WebConfig getOrCreateConfig() {
@@ -130,8 +132,10 @@ public class SettingsService {
     }
 
     public SettingsResponse publicSettings() {
-        WebConfig c = this.getOrCreateConfig();
-        return new SettingsResponse(c.site_name, c.summary, c.slogan, c.about_me, c.keyword, c.author, c.record_num, c.email, c.github, c.gitee, this.links.findApprovedOrdered());
+        return this.cache.getCached("settings:public", SettingsResponse.class, java.time.Duration.ofMinutes(10L), () -> {
+            WebConfig c = this.getOrCreateConfig();
+            return new SettingsResponse(c.site_name, c.summary, c.slogan, c.about_me, c.keyword, c.author, c.record_num, c.email, c.github, c.gitee, this.links.findApprovedOrdered());
+        });
     }
 
     public SettingsResponse updateSettings(SettingsRequest req) {
@@ -171,6 +175,7 @@ public class SettingsService {
         }
         c.update_time = LocalDateTime.now();
         this.webConfigs.save(c);
+        this.cache.evict("settings:public");
         return this.publicSettings();
     }
 
@@ -196,7 +201,9 @@ public class SettingsService {
         l.click_count = 0;
         l.create_time = LocalDateTime.now();
         l.update_time = LocalDateTime.now();
-        return (BlogLink)this.links.save(l);
+        BlogLink saved = (BlogLink)this.links.save(l);
+        this.cache.evict("settings:public");
+        return saved;
     }
 
     public BlogLink updateLink(String uid, BlogLinkRequest req) {
@@ -223,7 +230,9 @@ public class SettingsService {
             l.link_status = req.link_status();
         }
         l.update_time = LocalDateTime.now();
-        return (BlogLink)this.links.save(l);
+        BlogLink saved = (BlogLink)this.links.save(l);
+        this.cache.evict("settings:public");
+        return saved;
     }
 
     public void deleteLink(String uid) {
@@ -231,6 +240,7 @@ public class SettingsService {
             throw new ResponseStatusException((HttpStatusCode)HttpStatus.NOT_FOUND, "\u53cb\u94fe\u4e0d\u5b58\u5728");
         }
         this.links.deleteById(uid);
+        this.cache.evict("settings:public");
     }
 
     public AdminStats getStats() {

@@ -15,6 +15,13 @@ import java.time.LocalDateTime;
  */
 public record BlogListItem(Integer oid, String uid, String title, String summary, String tag_uids, Long click_count, Long collect_count, String file_uid, Integer status, LocalDateTime create_time, LocalDateTime update_time, String author, String blog_sort_uid, Integer is_original, Long praise_count, Long comment_count, String cover_url) {
 
+    public BlogListItem(Integer oid, String uid, String title, String summary, String tag_uids, Long click_count, Long collect_count, String file_uid, Integer status, LocalDateTime create_time, LocalDateTime update_time, String author, String blog_sort_uid, Integer is_original, Long praise_count, Long comment_count) {
+        this(oid, uid, title, summary, tag_uids, click_count, collect_count, file_uid, status, create_time, update_time, author, blog_sort_uid, is_original, praise_count, comment_count, null);
+    }
+
+    public BlogListItem withCoverUrl(String coverUrl) {
+        return new BlogListItem(oid, uid, title, summary, tag_uids, click_count, collect_count, file_uid, status, create_time, update_time, author, blog_sort_uid, is_original, praise_count, comment_count, coverUrl);
+    }
 
     public static BlogListItem from(Blog b) {
         return BlogListItem.from((Blog)b, null);

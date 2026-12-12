@@ -8,12 +8,12 @@
     <!-- 站长名片与全站概览 -->
     <section class="paper-card about-hero-card">
       <div class="about-author">
-        <img class="about-avatar" :src="'/avatar.png'" alt="伟伟爱编程">
+        <img class="about-avatar" :src="'/avatar.png'" alt="伟伟爱编程" width="72" height="72" decoding="async">
         <div class="about-author-info">
           <h2>伟伟爱编程</h2>
           <p class="muted">梦伟栈站长 · Java 后端工程师</p>
           <p class="about-bio">
-            {{ summary || '写 Java 后端与 MySQL 原理，折腾好用的 AI 编程工具，也记点线上踩坑日记、电子小玩意与随笔。' }}
+            {{ siteSummary || '写 Java 后端与 MySQL 原理，折腾好用的 AI 编程工具，也记点线上踩坑日记、电子小玩意与随笔。' }}
           </p>
         </div>
       </div>
@@ -39,7 +39,7 @@
 
       <div class="about-actions">
         <button type="button" class="btn" :disabled="!blogOids.length" @click="goRandomPost">随便看看（随机一篇）</button>
-        <NuxtLink to="/subject" class="btn btn-ghost">浏览精选专栏</NuxtLink>
+        <NuxtLink to="/subject" class="btn btn-ghost" @mouseenter="prefetchNav('/subject')">浏览精选专栏</NuxtLink>
         <NuxtLink to="/tools" class="btn btn-ghost">打开开发工具箱</NuxtLink>
       </div>
     </section>
@@ -115,50 +115,46 @@
 </template>
 
 <script setup lang="ts">
-import type { BlogListItem, BlogSort, Subject } from '~/composables/useApi'
-import { unpackList, useApi } from '~/composables/useApi'
-
 useSeoMeta({
   title: '关于 - 梦伟栈',
   description: '关于梦伟栈与站长伟伟爱编程：Java 后端、MySQL、Redis、AI 编程工具分享与个人技术学习记录。',
 })
 
-const { get } = useApi()
-const { load, slogan, summary } = useSiteSettings()
+const { settings, load: loadSettings, slogan, summary: siteSummary } = useSiteSettings()
+const {
+  sorts,
+  subjects,
+  summary: stats,
+  ensureSummary,
+  ensureSubjects,
+  ensureSorts,
+  prefetchNav,
+} = useBlogStore()
 
-const statsReady = ref(false)
-const articleCount = ref(0)
-const totalReads = ref(0)
-const subjectCount = ref(0)
-const sortCount = ref(0)
-const blogOids = ref<number[]>([])
-const links = ref<{ uid: string; title: string; url: string }[]>([])
+const statsReady = computed(() => !!stats.value)
+const articleCount = computed(() => stats.value?.total ?? 0)
+const totalReads = computed(() => stats.value?.totalReads ?? 0)
+const subjectCount = computed(() => subjects.value.length)
+const sortCount = computed(() => sorts.value.length)
+const blogOids = computed(() => stats.value?.oids ?? [])
+const links = computed(() => settings.value?.links ?? [])
 
-await load()
-
-const [blogsR, subjectsR, sortsR, settingsR] = await Promise.allSettled([
-  get('/blogs', { status: 1, page: 1, size: 200 }),
-  get('/subjects'),
-  get('/sorts'),
-  get<any>('/settings'),
-])
-
-if (blogsR.status === 'fulfilled') {
-  const { items, total } = unpackList<BlogListItem>(blogsR.value)
-  articleCount.value = total || items.length
-  totalReads.value = items.reduce((sum, b) => sum + (b.clickCount ?? 0), 0)
-  blogOids.value = items.map(b => b.oid).filter((oid): oid is number => typeof oid === 'number')
-}
-if (subjectsR.status === 'fulfilled') {
-  subjectCount.value = unpackList<Subject>(subjectsR.value).items.length
-}
-if (sortsR.status === 'fulfilled') {
-  sortCount.value = unpackList<BlogSort>(sortsR.value).items.length
-}
-if (settingsR.status === 'fulfilled') {
-  links.value = (settingsR.value as any)?.links ?? []
-}
-statsReady.value = true
+await useAsyncData(
+  'about-stats',
+  async () => {
+    await Promise.allSettled([
+      loadSettings(),
+      ensureSummary(),
+      ensureSubjects(),
+      ensureSorts(),
+    ])
+    return true
+  },
+  {
+    lazy: import.meta.client,
+    getCachedData: () => (stats.value && subjects.value.length && sorts.value.length ? true : undefined),
+  },
+)
 
 function goRandomPost() {
   if (!blogOids.value.length) return

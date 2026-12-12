@@ -190,4 +190,26 @@ class SiteFixVerificationTest {
         mvc.perform(get("/api/blogs").param("status", "1"))
                 .andExpect(jsonPath("$.total", is(3)));
     }
+
+    @Test
+    void summaryAndNeighborsAndSubjectDetailWork() throws Exception {
+        mvc.perform(get("/api/blogs/summary"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total", is(3)))
+                .andExpect(jsonPath("$.sort_counts['sort-db']", is(2)))
+                .andExpect(jsonPath("$.sort_counts['sort-java']", is(1)))
+                .andExpect(jsonPath("$.oids", hasSize(3)));
+
+        mvc.perform(get("/api/blogs/" + b2.oid + "/neighbors"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.prev").exists())
+                .andExpect(jsonPath("$.next").exists());
+
+        mvc.perform(get("/api/subjects/subj-1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.subject.uid", is("subj-1")))
+                .andExpect(jsonPath("$.items", hasSize(2)))
+                .andExpect(jsonPath("$.items[*].blog_oid", contains(b1.oid, b2.oid)));
+    }
 }
+

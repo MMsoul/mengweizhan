@@ -33,6 +33,10 @@ spring:
 server:
   # PORT / SERVER_PORT 环境变量覆盖，默认 18080
   port: ${PORT:${SERVER_PORT:18080}}
+  compression:
+    enabled: true
+    min-response-size: 512
+    mime-types: application/json,text/html,text/plain,text/css,application/javascript,image/svg+xml
 
 app:
   # 图片上传本地目录（相对路径相对于启动工作目录；生产用卷挂载）

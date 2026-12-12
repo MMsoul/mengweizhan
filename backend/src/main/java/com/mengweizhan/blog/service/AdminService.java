@@ -236,7 +236,9 @@ public class AdminService {
         s.content = req.content();
         s.click_count = 0L;
         s.collect_count = 0L;
-        return (Subject)this.subjects.save(s);
+        Subject saved = (Subject)this.subjects.save(s);
+        this.cache.bumpVersion("subjects");
+        return saved;
     }
 
     @Transactional
@@ -254,7 +256,9 @@ public class AdminService {
         }
         s.author = req.author();
         s.content = req.content();
-        return (Subject)this.subjects.save(s);
+        Subject saved = (Subject)this.subjects.save(s);
+        this.cache.bumpVersion("subjects");
+        return saved;
     }
 
     @Transactional
@@ -262,6 +266,7 @@ public class AdminService {
         Subject s = (Subject)this.subjects.findById(uid).orElseThrow(() -> new ResponseStatusException((HttpStatusCode)HttpStatus.NOT_FOUND, "\u4e13\u680f\u4e0d\u5b58\u5728"));
         this.subjectItems.deleteBySubjectUid(uid);
         this.subjects.delete(s);
+        this.cache.bumpVersion("subjects");
     }
 
     @Transactional
@@ -280,7 +285,9 @@ public class AdminService {
         item.subject_uid = subject.uid;
         item.blog_uid = blog.uid;
         item.sort = maxSort + 1;
-        return (SubjectItem)this.subjectItems.save(item);
+        SubjectItem saved = (SubjectItem)this.subjectItems.save(item);
+        this.cache.bumpVersion("subjects");
+        return saved;
     }
 
     @Transactional
@@ -295,6 +302,7 @@ public class AdminService {
             throw new ResponseStatusException((HttpStatusCode)HttpStatus.NOT_FOUND, "\u8fd9\u7bc7\u6587\u7ae0\u4e0d\u5728\u8be5\u4e13\u680f\u4e2d");
         }
         this.subjectItems.deleteAll(found);
+        this.cache.bumpVersion("subjects");
     }
 
     @Transactional
@@ -304,6 +312,7 @@ public class AdminService {
             throw new ResponseStatusException((HttpStatusCode)HttpStatus.NOT_FOUND, "\u8fd9\u6761\u4e0d\u5728\u8be5\u4e13\u680f\u4e2d");
         }
         this.subjectItems.delete(item);
+        this.cache.bumpVersion("subjects");
     }
 
     public PageResponse<AdminQuestionItem> listAdminQuestions(String keyword, int page, int size) {

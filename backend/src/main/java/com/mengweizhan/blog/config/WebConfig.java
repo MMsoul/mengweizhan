@@ -62,7 +62,9 @@ implements WebMvcConfigurer {
 
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
         Path dir = Paths.get(this.uploadDir, new String[0]).toAbsolutePath().normalize();
-        registry.addResourceHandler(new String[]{"/uploads/**"}).addResourceLocations(new String[]{"file:" + String.valueOf(dir) + "/"});
+        registry.addResourceHandler(new String[]{"/uploads/**"})
+                .addResourceLocations(new String[]{"file:" + String.valueOf(dir) + "/"})
+                .setCacheControl(org.springframework.http.CacheControl.maxAge(365L, java.util.concurrent.TimeUnit.DAYS).cachePublic().immutable());
     }
 }
 

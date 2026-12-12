@@ -43,9 +43,12 @@ export default defineEventHandler(async (event) => {
     return await $fetch.raw(url, { method, headers, body })
       .then((res) => {
         setResponseStatus(event, res.status)
-        for (const [k, v] of Object.entries(res.headers)) {
-          if (v && !['content-length', 'connection', 'transfer-encoding'].includes(k.toLowerCase())) setHeader(event, k, v as string)
-        }
+        res.headers.forEach((v, k) => {
+          const lower = k.toLowerCase()
+          if (v && !['content-length', 'connection', 'transfer-encoding', 'content-encoding'].includes(lower)) {
+            setHeader(event, k, v)
+          }
+        })
         return res._data
       })
   } catch (e: any) {

@@ -1,5 +1,6 @@
 <template>
   <div class="site-shell" :class="{ 'is-home': isHome, 'is-admin': isAdmin }">
+    <NuxtLoadingIndicator :height="2.5" :throttle="100" color="var(--brand)" />
     <div v-if="!isAdmin" class="page-backdrop" aria-hidden="true">
       <span class="backdrop-layer backdrop-night" />
       <span class="backdrop-layer backdrop-dawn" />

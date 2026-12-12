@@ -14,6 +14,11 @@ export default defineEventHandler(async (event) => {
     setResponseStatus(event, res.status)
     const ct = res.headers.get('content-type')
     if (ct) setHeader(event, 'content-type', ct)
+    const etag = res.headers.get('etag')
+    if (etag) setHeader(event, 'etag', etag)
+    const lm = res.headers.get('last-modified')
+    if (lm) setHeader(event, 'last-modified', lm)
+    setHeader(event, 'cache-control', 'public, max-age=31536000, immutable')
     return Buffer.from(res._data as ArrayBuffer)
   } catch {
     setResponseStatus(event, 404)

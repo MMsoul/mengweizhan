@@ -17,7 +17,9 @@ package com.mengweizhan.blog.controller;
 
 import com.mengweizhan.blog.dto.BlogDetail;
 import com.mengweizhan.blog.dto.BlogListItem;
+import com.mengweizhan.blog.dto.BlogNeighbors;
 import com.mengweizhan.blog.dto.PageResponse;
+import com.mengweizhan.blog.dto.SiteSummary;
 import com.mengweizhan.blog.service.BlogService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -39,9 +41,20 @@ public class BlogController {
         return this.blogs.listBlogs(sortUid, tagUid, keyword, page, size, status);
     }
 
-    @GetMapping(value={"/{oid}"})
+    @GetMapping(value={"/summary"})
+    public SiteSummary summary() {
+        return this.blogs.getSiteSummary();
+    }
+
+    @GetMapping(value={"/{oid:\\d+}"})
     public BlogDetail detail(@PathVariable int oid) {
         return this.blogs.getBlog(oid);
     }
+
+    @GetMapping(value={"/{oid:\\d+}/neighbors"})
+    public BlogNeighbors neighbors(@PathVariable int oid) {
+        return this.blogs.getNeighbors(oid);
+    }
 }
+
 

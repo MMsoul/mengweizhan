@@ -4,6 +4,7 @@ const siteUrl = process.env.NUXT_PUBLIC_SITE_URL || 'https://www.mengweizhan.com
 export default defineNuxtConfig({
   compatibilityDate: '2025-11-17',
   app: {
+    pageTransition: { name: 'page', mode: 'out-in' },
     head: {
       title: '梦伟栈 - 共同学习，乐于分享，拥抱开源',
       htmlAttrs: { lang: 'zh-CN' },

@@ -1,8 +1,14 @@
 <template>
   <!-- 置顶精选大横卡 -->
-  <article v-if="layout === 'featured'" class="paper-card featured-card">
+  <article
+    v-if="layout === 'featured'"
+    class="paper-card featured-card"
+    @mouseenter="onPrefetch"
+    @mouseleave="onCancelPrefetch"
+    @focusin="onPrefetch"
+  >
     <NuxtLink :to="`/info/${blog.oid}`" class="cover-box featured-cover" :aria-label="blog.blogTitle">
-      <img v-if="cover" :src="cover" :alt="`${blog.blogTitle}封面`" loading="eager" fetchpriority="high">
+      <img v-if="cover" :src="cover" :alt="`${blog.blogTitle}封面`" loading="eager" fetchpriority="high" decoding="async">
       <div v-else class="cover-fallback" :class="`cov-${index % 6}`">
         <span class="cover-fallback-sort">{{ sortName || '精选文章' }}</span>
         <strong class="cover-fallback-title">{{ blog.blogTitle }}</strong>
@@ -26,7 +32,13 @@
   </article>
 
   <!-- 杂志图文列表（左文右图） -->
-  <article v-else-if="layout === 'list'" class="paper-card list-post-card">
+  <article
+    v-else-if="layout === 'list'"
+    class="paper-card list-post-card"
+    @mouseenter="onPrefetch"
+    @mouseleave="onCancelPrefetch"
+    @focusin="onPrefetch"
+  >
     <div class="list-post-body">
       <div class="post-eyebrow">
         <NuxtLink v-if="sortName && sortUid" :to="{ path: '/', query: { sortUid } }" class="post-sort-link">{{ sortName }}</NuxtLink>
@@ -44,7 +56,7 @@
       </div>
     </div>
     <NuxtLink :to="`/info/${blog.oid}`" class="cover-box list-post-cover" :aria-label="blog.blogTitle">
-      <img v-if="cover" :src="cover" :alt="`${blog.blogTitle}封面`" :loading="index < 3 ? 'eager' : 'lazy'" :fetchpriority="index < 3 ? 'high' : undefined">
+      <img v-if="cover" :src="cover" :alt="`${blog.blogTitle}封面`" :loading="index < 3 ? 'eager' : 'lazy'" :fetchpriority="index < 3 ? 'high' : undefined" decoding="async">
       <div v-else class="cover-fallback" :class="`cov-${index % 6}`">
         <span class="cover-fallback-sort">{{ sortName || '文章' }}</span>
         <strong class="cover-fallback-title">{{ blog.blogTitle }}</strong>
@@ -53,10 +65,16 @@
   </article>
 
   <!-- 双列卡片 -->
-  <article v-else-if="layout === 'grid'" class="paper-card post-card">
+  <article
+    v-else-if="layout === 'grid'"
+    class="paper-card post-card"
+    @mouseenter="onPrefetch"
+    @mouseleave="onCancelPrefetch"
+    @focusin="onPrefetch"
+  >
     <div class="post-card-cover-wrap">
       <NuxtLink :to="`/info/${blog.oid}`" class="cover-box post-card-cover" :aria-label="blog.blogTitle">
-        <img v-if="cover" :src="cover" :alt="`${blog.blogTitle}封面`" :loading="index < 3 ? 'eager' : 'lazy'" :fetchpriority="index < 3 ? 'high' : undefined">
+        <img v-if="cover" :src="cover" :alt="`${blog.blogTitle}封面`" :loading="index < 3 ? 'eager' : 'lazy'" :fetchpriority="index < 3 ? 'high' : undefined" decoding="async">
         <div v-else class="cover-fallback" :class="`cov-${index % 6}`">
           <span class="cover-fallback-sort">{{ sortName || '文章' }}</span>
           <strong class="cover-fallback-title">{{ blog.blogTitle }}</strong>
@@ -78,9 +96,15 @@
   </article>
 
   <!-- 横排卡片（文章页“相关文章”用） -->
-  <article v-else class="paper-card blog-card">
+  <article
+    v-else
+    class="paper-card blog-card"
+    @mouseenter="onPrefetch"
+    @mouseleave="onCancelPrefetch"
+    @focusin="onPrefetch"
+  >
     <NuxtLink :to="`/info/${blog.oid}`" class="cover-box blog-card-cover" :aria-label="blog.blogTitle">
-      <img v-if="cover" :src="cover" :alt="`${blog.blogTitle}封面`" loading="lazy">
+      <img v-if="cover" :src="cover" :alt="`${blog.blogTitle}封面`" loading="lazy" decoding="async">
       <div v-else class="cover-fallback" :style="{ background: gradient }">
         <span class="cover-fallback-sort">{{ sortName || '相关文章' }}</span>
       </div>
@@ -112,6 +136,15 @@ const props = withDefaults(defineProps<{
   layout?: 'featured' | 'list' | 'grid' | 'row'
   index?: number
 }>(), { layout: 'list', index: 0 })
+
+const { prefetchBlog, cancelPrefetchBlog } = useBlogStore()
+
+function onPrefetch() {
+  prefetchBlog(props.blog.oid)
+}
+function onCancelPrefetch() {
+  cancelPrefetchBlog(props.blog.oid)
+}
 
 const cover = computed(() => resolveCover(props.blog))
 const gradient = computed(() => coverGradient(props.sortName))

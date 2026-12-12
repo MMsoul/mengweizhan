@@ -65,12 +65,14 @@ public class CommentService {
     private final BlogRepository blogs;
     private final QuestionRepository questions;
     private final UserRepository users;
+    private final CacheService cache;
 
-    public CommentService(CommentRepository comments, BlogRepository blogs, QuestionRepository questions, UserRepository users) {
+    public CommentService(CommentRepository comments, BlogRepository blogs, QuestionRepository questions, UserRepository users, CacheService cache) {
         this.comments = comments;
         this.blogs = blogs;
         this.questions = questions;
         this.users = users;
+        this.cache = cache;
     }
 
     private static String newUid() {
@@ -119,6 +121,7 @@ public class CommentService {
             this.comments.save(c);
             blog.comment_count = this.comments.countByBlogOid(blog.oid);
             this.blogs.save(blog);
+            this.cache.bumpVersion("blogs");
         } else {
             Question q = this.resolveQuestion(req.question_oid(), req.question_uid());
             c.question_oid = q.oid;
@@ -139,12 +142,15 @@ public class CommentService {
     }
 
     public List<CommentView> listPublicComments(int blogOid) {
-        Blog blog = this.blogs.findById(blogOid).orElse(null);
-        if (!BlogService.isPublished((Blog)blog)) {
+        if (!this.blogs.isPublishedByOid(blogOid)) {
+            return List.of();
+        }
+        List<Comment> list = this.comments.findByBlogOidAndStatusOrderByCreateTimeDesc(Integer.valueOf(blogOid), Integer.valueOf(1));
+        if (list.isEmpty()) {
             return List.of();
         }
         Map names = this.userNames();
-        return this.comments.findByBlogOidAndStatusOrderByCreateTimeDesc(Integer.valueOf(blogOid), Integer.valueOf(1)).stream().map(c -> CommentService.toView((Comment)c, (String)(String) names.getOrDefault(c.user_uid, "\u533f\u540d"))).collect(Collectors.toList());
+        return list.stream().map(c -> CommentService.toView((Comment)c, (String)(String) names.getOrDefault(c.user_uid, "\u533f\u540d"))).collect(Collectors.toList());
     }
 
     public PageResponse<AdminCommentItem> listAdminComments(Integer blogOid, String questionId, String source, int page, int size) {
@@ -180,6 +186,7 @@ public class CommentService {
                 b.comment_count = this.comments.countByBlogOid(blogOid);
                 this.blogs.save(b);
             });
+            this.cache.bumpVersion("blogs");
         }
         if (questionUid != null) {
             this.questions.findById(questionUid).ifPresent(q -> {

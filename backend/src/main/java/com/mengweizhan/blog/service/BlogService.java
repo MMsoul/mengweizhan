@@ -31,11 +31,15 @@
  */
 package com.mengweizhan.blog.service;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.mengweizhan.blog.dto.AdminBlogItem;
 import com.mengweizhan.blog.dto.BlogDetail;
 import com.mengweizhan.blog.dto.BlogListItem;
+import com.mengweizhan.blog.dto.BlogMetaRow;
+import com.mengweizhan.blog.dto.BlogNeighbors;
 import com.mengweizhan.blog.dto.BlogRequest;
 import com.mengweizhan.blog.dto.PageResponse;
+import com.mengweizhan.blog.dto.SiteSummary;
 import com.mengweizhan.blog.entity.Blog;
 import com.mengweizhan.blog.entity.BlogSort;
 import com.mengweizhan.blog.entity.Picture;
@@ -46,12 +50,17 @@ import com.mengweizhan.blog.repository.CommentRepository;
 import com.mengweizhan.blog.repository.PictureRepository;
 import com.mengweizhan.blog.repository.SubjectItemRepository;
 import com.mengweizhan.blog.repository.TagRepository;
+import jakarta.annotation.PreDestroy;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -62,32 +71,48 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
-/*
- * Exception performing whole class analysis ignored.
- */
 @Service
 public class BlogService {
     private static final Logger log = LoggerFactory.getLogger(BlogService.class);
+    private static final Duration LIST_CACHE_TTL = Duration.ofSeconds(90L);
+    private static final Duration DETAIL_CACHE_TTL = Duration.ofMinutes(3L);
+    private static final Duration SUMMARY_CACHE_TTL = Duration.ofSeconds(90L);
+
     private final BlogRepository blogs;
     private final PictureRepository pictures;
     private final BlogSortRepository sortRepo;
     private final TagRepository tagRepo;
     private final CommentRepository comments;
     private final SubjectItemRepository subjectItems;
+    private final CacheService cache;
+    private final TransactionTemplate txTemplate;
+    private final ExecutorService clickExecutor = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "blog-click-writer");
+        t.setDaemon(true);
+        return t;
+    });
 
-    public BlogService(BlogRepository blogs, PictureRepository pictures, BlogSortRepository sortRepo, TagRepository tagRepo, CommentRepository comments, SubjectItemRepository subjectItems) {
+    public BlogService(BlogRepository blogs, PictureRepository pictures, BlogSortRepository sortRepo, TagRepository tagRepo, CommentRepository comments, SubjectItemRepository subjectItems, CacheService cache, TransactionTemplate txTemplate) {
         this.blogs = blogs;
         this.pictures = pictures;
         this.sortRepo = sortRepo;
         this.tagRepo = tagRepo;
         this.comments = comments;
         this.subjectItems = subjectItems;
+        this.cache = cache;
+        this.txTemplate = txTemplate;
     }
 
-    private Map<String, String> coverUrls(List<Blog> list) {
-        List<String> uids = list.stream().map(b -> b.file_uid).filter(u -> u != null && !u.isBlank()).distinct().collect(Collectors.toList());
+    @PreDestroy
+    public void shutdown() {
+        this.clickExecutor.shutdown();
+    }
+
+    private Map<String, String> coverUrlsFromFileUids(List<String> fileUids) {
+        List<String> uids = fileUids.stream().filter(u -> u != null && !u.isBlank()).distinct().collect(Collectors.toList());
         HashMap<String, String> map = new HashMap<String, String>();
         if (uids.isEmpty()) {
             return map;
@@ -97,6 +122,10 @@ public class BlogService {
             map.put(p.uid, p.url);
         }
         return map;
+    }
+
+    private Map<String, String> coverUrls(List<Blog> list) {
+        return this.coverUrlsFromFileUids(list.stream().map(b -> b.file_uid).collect(Collectors.toList()));
     }
 
     private String coverUrl(Blog b) {
@@ -109,36 +138,136 @@ public class BlogService {
     public PageResponse<BlogListItem> listBlogs(String sortUid, String tagUid, String keyword, int page, int size, int status) {
         int safePage = Math.max(page, 1);
         int safeSize = Math.min(Math.max(size, 1), 100);
-        PageRequest pr = PageRequest.of((int)(safePage - 1), (int)safeSize);
         String kw = keyword == null || keyword.isBlank() ? null : keyword.trim();
-        Page<Blog> result;
+        String sUid = sortUid == null || sortUid.isBlank() ? null : sortUid.trim();
+        String tUid = tagUid == null || tagUid.isBlank() ? null : tagUid.trim();
+
+        // 搜索请求组合分散，直接走轻量投影查库；常规分页与分类/标签列表走版本化 Redis 缓存
         if (kw != null) {
-            result = sortUid != null && !sortUid.isBlank() ? this.blogs.findByStatusAndBlogSortUidAndKeyword(Integer.valueOf(status), sortUid.trim(), kw, (Pageable)pr) : (tagUid != null && !tagUid.isBlank() ? this.blogs.findByStatusAndTagUidAndKeyword(Integer.valueOf(status), tagUid.trim(), kw, (Pageable)pr) : this.blogs.findByStatusAndKeyword(Integer.valueOf(status), kw, (Pageable)pr));
-        } else {
-            result = sortUid != null && !sortUid.isBlank() ? this.blogs.findByStatusAndBlogSortUid(Integer.valueOf(status), sortUid.trim(), (Pageable)pr) : (tagUid != null && !tagUid.isBlank() ? this.blogs.findByStatusAndTagUid(Integer.valueOf(status), tagUid.trim(), (Pageable)pr) : this.blogs.findByStatus(Integer.valueOf(status), (Pageable)pr));
+            return this.loadBlogList(sUid, tUid, kw, safePage, safeSize, status);
         }
-        Map covers = this.coverUrls(result.getContent());
-        return new PageResponse(result.getContent().stream().map(b -> BlogListItem.from((Blog)b, (String)((String)covers.get(b.file_uid)))).collect(Collectors.toList()), result.getTotalElements(), safePage, safeSize);
+        String key = String.format("blog:list:v%s:st=%d:s=%s:t=%s:p=%d:sz=%d",
+                this.cache.version("blogs"), status, sUid == null ? "" : sUid, tUid == null ? "" : tUid, safePage, safeSize);
+        return this.cache.getCached(key, new TypeReference<PageResponse<BlogListItem>>() {}, LIST_CACHE_TTL,
+                () -> this.loadBlogList(sUid, tUid, null, safePage, safeSize, status));
+    }
+
+    private PageResponse<BlogListItem> loadBlogList(String sortUid, String tagUid, String kw, int safePage, int safeSize, int status) {
+        PageRequest pr = PageRequest.of(safePage - 1, safeSize);
+        Page<BlogListItem> result;
+        if (kw != null) {
+            result = sortUid != null
+                    ? this.blogs.findListByStatusAndBlogSortUidAndKeyword(status, sortUid, kw, pr)
+                    : (tagUid != null
+                            ? this.blogs.findListByStatusAndTagUidAndKeyword(status, tagUid, kw, pr)
+                            : this.blogs.findListByStatusAndKeyword(status, kw, pr));
+        } else {
+            result = sortUid != null
+                    ? this.blogs.findListByStatusAndBlogSortUid(status, sortUid, pr)
+                    : (tagUid != null
+                            ? this.blogs.findListByStatusAndTagUid(status, tagUid, pr)
+                            : this.blogs.findListByStatus(status, pr));
+        }
+        List<BlogListItem> rawItems = result.getContent();
+        Map<String, String> covers = this.coverUrlsFromFileUids(rawItems.stream().map(BlogListItem::file_uid).collect(Collectors.toList()));
+        List<BlogListItem> items = rawItems.stream()
+                .map(it -> it.withCoverUrl(covers.get(it.file_uid())))
+                .collect(Collectors.toList());
+        return new PageResponse<BlogListItem>(items, result.getTotalElements(), safePage, safeSize);
+    }
+
+    /**
+     * 首页与关于页轻量统计汇总：单次轻字段投影（绝不读取 @Lob content）+ Redis 缓存。
+     */
+    public SiteSummary getSiteSummary() {
+        String key = "blog:summary:v" + this.cache.version("blogs");
+        return this.cache.getCached(key, SiteSummary.class, SUMMARY_CACHE_TTL, () -> {
+            List<BlogMetaRow> rows = this.blogs.findLightPublishedMeta();
+            long totalReads = 0L;
+            Map<String, Long> sortCounts = new HashMap<>();
+            Map<String, Long> authorCounts = new HashMap<>();
+            List<Integer> oids = new ArrayList<>(rows.size());
+            for (BlogMetaRow r : rows) {
+                long c = r.click_count() == null ? 0L : r.click_count();
+                totalReads += c;
+                String sKey = r.blog_sort_uid() == null ? "" : r.blog_sort_uid();
+                sortCounts.merge(sKey, 1L, Long::sum);
+                String author = (r.author() == null || r.author().isBlank()) ? "伟伟" : r.author();
+                authorCounts.merge(author, 1L, Long::sum);
+                if (r.oid() != null) {
+                    oids.add(r.oid());
+                }
+            }
+            List<SiteSummary.TopBlogItem> topClicked = rows.stream()
+                    .sorted(Comparator.comparingLong((BlogMetaRow r) -> r.click_count() == null ? 0L : r.click_count()).reversed())
+                    .limit(6)
+                    .map(r -> new SiteSummary.TopBlogItem(r.oid(), r.title(), r.click_count() == null ? 0L : r.click_count()))
+                    .collect(Collectors.toList());
+            List<SiteSummary.AuthorRankItem> authorRank = authorCounts.entrySet().stream()
+                    .sorted(Map.Entry.<String, Long>comparingByValue().reversed())
+                    .limit(5)
+                    .map(e -> new SiteSummary.AuthorRankItem(e.getKey(), e.getValue()))
+                    .collect(Collectors.toList());
+            return new SiteSummary(rows.size(), totalReads, sortCounts, topClicked, authorRank, oids);
+        });
+    }
+
+    /**
+     * 文章页上一篇 / 下一篇轻量导航：基于已发布轻字段索引，避免前端拉取 size=200。
+     */
+    public BlogNeighbors getNeighbors(int oid) {
+        String key = "blog:neighbors:v" + this.cache.version("blogs") + ":" + oid;
+        return this.cache.getCached(key, BlogNeighbors.class, DETAIL_CACHE_TTL, () -> {
+            List<BlogMetaRow> rows = this.blogs.findLightPublishedMeta();
+            int idx = -1;
+            for (int i = 0; i < rows.size(); i++) {
+                if (Integer.valueOf(oid).equals(rows.get(i).oid())) {
+                    idx = i;
+                    break;
+                }
+            }
+            if (idx < 0) {
+                return new BlogNeighbors(null, null);
+            }
+            BlogNeighbors.NavItem prev = idx > 0
+                    ? new BlogNeighbors.NavItem(rows.get(idx - 1).oid(), rows.get(idx - 1).title())
+                    : null;
+            BlogNeighbors.NavItem next = idx + 1 < rows.size()
+                    ? new BlogNeighbors.NavItem(rows.get(idx + 1).oid(), rows.get(idx + 1).title())
+                    : null;
+            return new BlogNeighbors(prev, next);
+        });
     }
 
     public static boolean isPublished(Blog blog) {
         return blog != null && Integer.valueOf(1).equals(blog.status) && Integer.valueOf(1).equals(blog.is_publish);
     }
 
-    @Transactional
     public BlogDetail getBlog(int oid) {
-        Blog blog = (Blog)this.blogs.findById(oid).orElseThrow(() -> new ResponseStatusException((HttpStatusCode)HttpStatus.NOT_FOUND, "\u6587\u7ae0\u4e0d\u5b58\u5728"));
-        if (!BlogService.isPublished((Blog)blog)) {
-            throw new ResponseStatusException((HttpStatusCode)HttpStatus.NOT_FOUND, "\u6587\u7ae0\u4e0d\u5b58\u5728");
-        }
+        String key = "blog:detail:v" + this.cache.version("blogs") + ":" + oid;
+        BlogDetail detail = this.cache.getCached(key, BlogDetail.class, DETAIL_CACHE_TTL, () -> {
+            Blog blog = this.blogs.findById(oid).orElseThrow(() -> new ResponseStatusException((HttpStatusCode)HttpStatus.NOT_FOUND, "文章不存在"));
+            if (!BlogService.isPublished(blog)) {
+                throw new ResponseStatusException((HttpStatusCode)HttpStatus.NOT_FOUND, "文章不存在");
+            }
+            return BlogDetail.from(blog, this.coverUrl(blog));
+        });
+        this.incrementClickCountAsync(oid);
+        return detail;
+    }
+
+    private void incrementClickCountAsync(int oid) {
         try {
-            blog.click_count = (blog.click_count == null ? 0L : blog.click_count) + 1L;
-            this.blogs.save(blog);
+            this.clickExecutor.execute(() -> {
+                try {
+                    this.txTemplate.executeWithoutResult(status -> this.blogs.incrementClickCount(oid));
+                } catch (Exception e) {
+                    log.warn("异步点击数+1 失败 oid={}：{}", oid, e.getMessage());
+                }
+            });
+        } catch (Exception e) {
+            log.warn("提交点击数任务失败 oid={}：{}", oid, e.getMessage());
         }
-        catch (Exception e) {
-            log.warn("\u70b9\u51fb\u6570+1 \u5931\u8d25 oid={}\uff1a{}", oid, e.getMessage());
-        }
-        return BlogDetail.from((Blog)blog, (String)this.coverUrl(blog));
     }
 
     public BlogDetail getBlogForAdmin(int oid) {
@@ -186,7 +315,9 @@ public class BlogService {
         blog.status = status;
         blog.is_publish = status;
         blog.update_time = LocalDateTime.now();
-        return BlogDetail.from((Blog)((Blog)this.blogs.save(blog)), (String)this.coverUrl(blog));
+        BlogDetail saved = BlogDetail.from((Blog)((Blog)this.blogs.save(blog)), (String)this.coverUrl(blog));
+        this.cache.bumpVersion("blogs", "subjects");
+        return saved;
     }
 
     @Transactional
@@ -197,6 +328,7 @@ public class BlogService {
             this.subjectItems.deleteByBlogUid(blog.uid);
         }
         this.blogs.delete(blog);
+        this.cache.bumpVersion("blogs", "subjects");
     }
 
     @Transactional
@@ -287,7 +419,9 @@ public class BlogService {
         blog.admin_uid = adminUid;
         blog.update_time = LocalDateTime.now();
         Blog saved = (Blog)this.blogs.save(blog);
+        this.cache.bumpVersion("blogs", "subjects");
         return BlogDetail.from((Blog)saved, (String)this.coverUrl(saved));
     }
 }
+
 
