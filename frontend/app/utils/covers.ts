@@ -14,7 +14,7 @@ export function resolveCover(blog: { oid?: number; fileUid?: string; coverUrl?: 
   if (blog.coverUrl) return blog.coverUrl
   if (blog.fileUid) {
     if (blog.fileUid.startsWith('http') || blog.fileUid.startsWith('/')) return blog.fileUid
-    return `/uploads/${blog.fileUid}`
+    if (blog.fileUid.includes('/') || blog.fileUid.includes('.')) return `/uploads/${blog.fileUid}`
   }
   if (blog.oid && LEGACY_COVERS[blog.oid]) return LEGACY_COVERS[blog.oid]
   return ''

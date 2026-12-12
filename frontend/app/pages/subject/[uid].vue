@@ -59,7 +59,8 @@ const { data, error: fetchErr } = await useAsyncData(
   () => fetchSubjectDetail(currentUid),
   {
     lazy: import.meta.client,
-    getCachedData: () => getCachedSubjectDetail(currentUid) ?? undefined,
+    getCachedData: (key, nuxtApp) =>
+      getCachedSubjectDetail(currentUid) ?? (nuxtApp.isHydrating ? nuxtApp.payload.data[key] : undefined),
   },
 )
 

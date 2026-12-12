@@ -421,9 +421,10 @@ const { data: initialData } = await useAsyncData(
     return listRes
   },
   {
-    // 客户端再次导航回首页时不阻塞路由切换：缓存命中 0ms，未命中立即渲染骨架并加载
+    // 客户端再次导航回首页时不阻塞路由切换：水合期优先复用 SSR payload（零水合冲突），之后走内存 SWR 秒开
     lazy: import.meta.client,
-    getCachedData: () => getCachedBlogList(initParams) ?? undefined,
+    getCachedData: (key, nuxtApp) =>
+      getCachedBlogList(initParams) ?? (nuxtApp.isHydrating ? nuxtApp.payload.data[key] : undefined),
   },
 )
 

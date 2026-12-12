@@ -35,8 +35,26 @@ const canonicalUrl = computed(() => {
   const path = route.path === '/' ? '/' : route.path.replace(/\/$/, '')
   return `${site}${path}`
 })
+const assetBase = computed(() => String(config.public.assetBase || '').replace(/\/+$/, ''))
+const headLinks = computed(() => {
+  const list: { rel: string; href: string; crossorigin?: string }[] = [{ rel: 'canonical', href: canonicalUrl.value }]
+  if (assetBase.value) {
+    list.push({ rel: 'preconnect', href: assetBase.value, crossorigin: '' })
+    list.push({ rel: 'dns-prefetch', href: assetBase.value })
+  }
+  return list
+})
+const headStyles = computed(() => {
+  if (!assetBase.value) return []
+  const b = assetBase.value
+  return [{
+    key: 'mwz-hero-asset-base',
+    innerHTML: `:root{--hero-night-bg:image-set(url("${b}/hero/night.webp") type("image/webp"),url("${b}/hero/night.jpg") type("image/jpeg"));--hero-dawn-bg:image-set(url("${b}/hero/dawn.webp") type("image/webp"),url("${b}/hero/dawn.jpg") type("image/jpeg"));}`,
+  }]
+})
 useHead({
-  link: [{ rel: 'canonical', href: canonicalUrl }],
+  link: headLinks,
+  style: headStyles,
   meta: [{ property: 'og:url', content: canonicalUrl }],
 })
 </script>

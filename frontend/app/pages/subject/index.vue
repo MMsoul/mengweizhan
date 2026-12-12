@@ -44,15 +44,17 @@
 
 <script setup lang="ts">
 import type { Subject } from '~/composables/useApi'
+import { resolveAssetUrl } from '~/utils/assets'
 import { resolveSubjectCover, subjectGradient } from '~/utils/subjectCovers'
 
+const config = useRuntimeConfig()
 const { subjects, ensureSubjects, prefetchSubject } = useBlogStore()
 const error = ref('')
 const loading = ref(false)
 
 /** 封面图 URL；没有则显示底下的诗意渐变与专栏题签 */
 function coverUrl(s: Subject) {
-  return resolveSubjectCover(s)
+  return resolveAssetUrl(resolveSubjectCover(s), String(config.public.assetBase || ''))
 }
 
 function gradientOf(s: Subject) {
@@ -68,7 +70,8 @@ const { error: loadErr } = await useAsyncData(
   () => ensureSubjects(),
   {
     lazy: import.meta.client,
-    getCachedData: () => (subjects.value.length ? subjects.value : undefined),
+    getCachedData: (key, nuxtApp) =>
+      (subjects.value.length ? subjects.value : (nuxtApp.isHydrating ? nuxtApp.payload.data[key] : undefined)),
   },
 )
 

@@ -31,6 +31,7 @@ export default defineNuxtConfig({
     public: {
       apiBase: process.env.NUXT_PUBLIC_API_BASE || 'http://127.0.0.1:18080',
       siteUrl: process.env.NUXT_PUBLIC_SITE_URL || 'https://www.mengweizhan.com',
+      assetBase: (process.env.NUXT_PUBLIC_ASSET_BASE || '').replace(/\/+$/, ''),
       useMock: process.env.NUXT_PUBLIC_USE_MOCK === 'true',
     },
   },

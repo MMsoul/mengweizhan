@@ -85,6 +85,7 @@ import com.mengweizhan.blog.service.AdminService;
 import com.mengweizhan.blog.service.AuthService;
 import com.mengweizhan.blog.service.BlogService;
 import com.mengweizhan.blog.service.CommentService;
+import com.mengweizhan.blog.service.OssStorageService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -127,15 +128,17 @@ public class AdminController {
     private final AuthService auth;
     private final PictureRepository pictures;
     private final QuestionRepository questions;
+    private final OssStorageService ossStorage;
     private final String uploadDir;
 
-    public AdminController(BlogService blogs, AdminService admin, CommentService commentService, AuthService auth, PictureRepository pictures, QuestionRepository questions, @Value(value="${app.upload-dir:./uploads}") String uploadDir) {
+    public AdminController(BlogService blogs, AdminService admin, CommentService commentService, AuthService auth, PictureRepository pictures, QuestionRepository questions, OssStorageService ossStorage, @Value(value="${app.upload-dir:./uploads}") String uploadDir) {
         this.blogs = blogs;
         this.admin = admin;
         this.commentService = commentService;
         this.auth = auth;
         this.pictures = pictures;
         this.questions = questions;
+        this.ossStorage = ossStorage;
         this.uploadDir = uploadDir;
     }
 
@@ -347,6 +350,16 @@ public class AdminController {
         }
         String subdir = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy/MM"));
         String fileName = UUID.randomUUID().toString().replace("-", "") + "." + ext;
+        String url;
+        if (this.ossStorage.isEnabled()) {
+            try {
+                url = this.ossStorage.upload("uploads/" + subdir + "/" + fileName, file.getBytes(), ext);
+            }
+            catch (IOException e) {
+                log.error("上传图片到 OSS 失败", (Throwable)e);
+                throw new ResponseStatusException((HttpStatusCode)HttpStatus.INTERNAL_SERVER_ERROR, "上传图片到 OSS 失败");
+            }
+        } else {
         Path dir = Paths.get(this.uploadDir, subdir);
         Path target = dir.resolve(fileName);
         try {
@@ -357,7 +370,8 @@ public class AdminController {
             log.error("\u4fdd\u5b58\u4e0a\u4f20\u6587\u4ef6\u5931\u8d25", (Throwable)e);
             throw new ResponseStatusException((HttpStatusCode)HttpStatus.INTERNAL_SERVER_ERROR, "\u4fdd\u5b58\u6587\u4ef6\u5931\u8d25");
         }
-        String url = "/uploads/" + subdir + "/" + fileName;
+        url = "/uploads/" + subdir + "/" + fileName;
+        }
         String picUid = UUID.randomUUID().toString().replace("-", "");
         try {
             Picture pic = new Picture();

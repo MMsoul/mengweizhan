@@ -114,6 +114,7 @@
 import type { BlogDetail, CommentView } from '~/composables/useApi'
 import { isLoggedIn, unpackList, useApi } from '~/composables/useApi'
 import { buildArticleMarkdown } from '~/utils/articleMarkdown'
+import { resolveAssetUrl } from '~/utils/assets'
 import { parseBlocksHtml, tocFromBlocks } from '~/utils/contentBlocks'
 import { resolveCover } from '~/utils/covers'
 import { formatDate, formatWordCount, readingMinutes, stripHtml, truncateAtSentence, wordCount } from '~/utils/site'
@@ -183,7 +184,7 @@ function applySeo(data: BlogDetail) {
   const site = String(config.public.siteUrl || 'https://www.mengweizhan.com').replace(/\/$/, '')
   const plain = stripHtml(data.blogContent || '').replace(/\s+/g, ' ').trim()
   const desc = truncateAtSentence(plain, 150)
-  const coverUrl = resolveCover(data)
+  const coverUrl = resolveAssetUrl(resolveCover(data), String(config.public.assetBase || ''))
   useSeoMeta({
     title: `${data.blogTitle} - 梦伟栈`,
     description: desc,
@@ -282,7 +283,8 @@ const { data: initialBlog, error: initialErr } = await useAsyncData(
   },
   {
     lazy: import.meta.client,
-    getCachedData: () => getCachedBlogDetail(currentOid) ?? undefined,
+    getCachedData: (key, nuxtApp) =>
+      getCachedBlogDetail(currentOid) ?? (nuxtApp.isHydrating ? nuxtApp.payload.data[key] : undefined),
   },
 )
 

@@ -152,7 +152,10 @@ await useAsyncData(
   },
   {
     lazy: import.meta.client,
-    getCachedData: () => (stats.value && subjects.value.length && sorts.value.length ? true : undefined),
+    getCachedData: (key, nuxtApp) =>
+      (stats.value && subjects.value.length && sorts.value.length
+        ? true
+        : (nuxtApp.isHydrating ? nuxtApp.payload.data[key] : undefined)),
   },
 )
 

@@ -125,6 +125,7 @@
 
 <script setup lang="ts">
 import type { BlogListItem } from '~/composables/useApi'
+import { resolveAssetUrl } from '~/utils/assets'
 import { coverGradient, resolveCover } from '~/utils/covers'
 import { formatDate } from '~/utils/site'
 
@@ -137,6 +138,7 @@ const props = withDefaults(defineProps<{
   index?: number
 }>(), { layout: 'list', index: 0 })
 
+const config = useRuntimeConfig()
 const { prefetchBlog, cancelPrefetchBlog } = useBlogStore()
 
 function onPrefetch() {
@@ -146,6 +148,6 @@ function onCancelPrefetch() {
   cancelPrefetchBlog(props.blog.oid)
 }
 
-const cover = computed(() => resolveCover(props.blog))
+const cover = computed(() => resolveAssetUrl(resolveCover(props.blog), String(config.public.assetBase || '')))
 const gradient = computed(() => coverGradient(props.sortName))
 </script>

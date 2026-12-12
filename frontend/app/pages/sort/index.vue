@@ -121,7 +121,8 @@ const { data: initData } = await useAsyncData(
   },
   {
     lazy: import.meta.client,
-    getCachedData: () => getCachedBlogList(initQuery) ?? undefined,
+    getCachedData: (key, nuxtApp) =>
+      getCachedBlogList(initQuery) ?? (nuxtApp.isHydrating ? nuxtApp.payload.data[key] : undefined),
   },
 )
 
