@@ -1,4 +1,5 @@
 import type { BlogDetail, BlogListItem, BlogSort, Subject, SubjectBlogItem, Tag } from './useApi'
+import { AI_DAILY_SUBJECT_UID, isAiDailyTitle } from '~/utils/aiDaily'
 import { unpackList, useApi } from './useApi'
 
 export interface SiteSummary {
@@ -59,8 +60,18 @@ function dedupe<T>(key: string, loader: () => Promise<T>): Promise<T> {
   return p
 }
 
-export function blogListKey(params: { sortUid?: string; tagUid?: string; keyword?: string; page?: number; size?: number }) {
-  return `s=${params.sortUid || ''}|t=${params.tagUid || ''}|k=${(params.keyword || '').trim()}|p=${params.page || 1}|sz=${params.size || 15}`
+export interface BlogListParams {
+  sortUid?: string
+  tagUid?: string
+  keyword?: string
+  page?: number
+  size?: number
+  /** 首页列表专用：隐藏 AI 日报文章（日报只从顶栏专属页 + Hero 卡进入）；带搜索词时不生效，搜索仍可搜到日报 */
+  excludeDaily?: boolean
+}
+
+export function blogListKey(params: BlogListParams) {
+  return `s=${params.sortUid || ''}|t=${params.tagUid || ''}|k=${(params.keyword || '').trim()}|p=${params.page || 1}|sz=${params.size || 15}|xd=${params.excludeDaily && !params.keyword?.trim() ? 1 : 0}`
 }
 
 function normalizeSummary(raw: any): SiteSummary {
@@ -191,19 +202,19 @@ export function useBlogStore() {
     })
   }
 
-  function getCachedBlogList(params: { sortUid?: string; tagUid?: string; keyword?: string; page?: number; size?: number }): BlogListResult | null {
+  function getCachedBlogList(params: BlogListParams): BlogListResult | null {
     if (!import.meta.client) return null
     const entry = listCache.get(blogListKey(params))
     return entry && isFresh(entry.ts, LIST_TTL_MS) ? entry.data : null
   }
 
-  function seedBlogList(params: { sortUid?: string; tagUid?: string; keyword?: string; page?: number; size?: number }, data: BlogListResult) {
+  function seedBlogList(params: BlogListParams, data: BlogListResult) {
     if (!import.meta.client) return
     listCache.set(blogListKey(params), { data, ts: Date.now() })
   }
 
   async function fetchBlogList(
-    params: { sortUid?: string; tagUid?: string; keyword?: string; page?: number; size?: number },
+    params: BlogListParams,
     force = false,
   ): Promise<BlogListResult> {
     const key = blogListKey(params)
@@ -212,15 +223,35 @@ export function useBlogStore() {
       if (hit && isFresh(hit.ts, LIST_TTL_MS)) return hit.data
     }
     return dedupe(`list:${key}`, async () => {
-      const query: Record<string, any> = {
-        status: 1,
-        page: params.page || 1,
-        size: params.size || 15,
+      const baseQuery: Record<string, any> = { status: 1 }
+      if (params.sortUid) baseQuery.sortUid = params.sortUid
+      if (params.tagUid) baseQuery.tagUid = params.tagUid
+      if (params.keyword?.trim()) baseQuery.keyword = params.keyword.trim()
+
+      let res: BlogListResult
+      if (params.excludeDaily && !params.keyword?.trim()) {
+        // 首页隐藏 AI 日报：后端分页里日报与深度文混排，逐页过滤会出现条数空洞、
+        // 总数对不上。站内文章量级小（百篇级），全量拉取后过滤再本地分页，
+        // 每页条数与总数都准确；超过单页上限时循环补拉。
+        const all: BlogListItem[] = []
+        let backendTotal = Infinity
+        for (let p = 1; all.length < backendTotal; p++) {
+          const pageRes = unpackList<BlogListItem>(await get('/blogs', { ...baseQuery, page: p, size: 200 }))
+          backendTotal = pageRes.total
+          if (!pageRes.items.length) break
+          all.push(...pageRes.items)
+        }
+        const filtered = all.filter(b => !isAiDailyTitle(b.blogTitle))
+        const size = params.size || 15
+        const start = ((params.page || 1) - 1) * size
+        res = { items: filtered.slice(start, start + size), total: filtered.length }
+      } else {
+        res = unpackList<BlogListItem>(await get('/blogs', {
+          ...baseQuery,
+          page: params.page || 1,
+          size: params.size || 15,
+        }))
       }
-      if (params.sortUid) query.sortUid = params.sortUid
-      if (params.tagUid) query.tagUid = params.tagUid
-      if (params.keyword?.trim()) query.keyword = params.keyword.trim()
-      const res = unpackList<BlogListItem>(await get('/blogs', query))
       if (import.meta.client) listCache.set(key, { data: res, ts: Date.now() })
       return res
     })
@@ -341,7 +372,7 @@ export function useBlogStore() {
     if (!import.meta.client) return
     if (path === '/') {
       schedulePrefetch('nav:/', () => Promise.allSettled([
-        fetchBlogList({ page: 1, size: 15 }),
+        fetchBlogList({ page: 1, size: 15, excludeDaily: true }),
         ensureSorts(),
         ensureTags(),
         ensureSubjects(),
@@ -356,6 +387,8 @@ export function useBlogStore() {
         ensureSummary(),
         fetchBlogList({ page: 1, size: 100 }),
       ]))
+    } else if (path === '/daily') {
+      schedulePrefetch('nav:/daily', () => fetchSubjectDetail(AI_DAILY_SUBJECT_UID))
     } else if (path === '/about') {
       schedulePrefetch('nav:/about', () => Promise.allSettled([
         ensureSummary(),

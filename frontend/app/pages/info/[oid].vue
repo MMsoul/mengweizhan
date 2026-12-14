@@ -1,7 +1,7 @@
 <template>
   <div class="wrap">
     <div class="read-progress" :style="{ transform: `scaleX(${progress / 100})` }" />
-    <div class="article-page">
+    <div class="article-page" :class="{ 'daily-article': blog && isAiDailyTitle(blog.blogTitle) }">
       <div v-if="error" class="error-box">{{ error }}</div>
 
       <!-- 非阻塞丝滑进场：未命中预取缓存时立刻展示优雅骨架屏，绝不冻住上一页 -->
@@ -114,6 +114,7 @@
 import type { BlogDetail, CommentView } from '~/composables/useApi'
 import { isLoggedIn, unpackList, useApi } from '~/composables/useApi'
 import { buildArticleMarkdown } from '~/utils/articleMarkdown'
+import { isAiDailyTitle } from '~/utils/aiDaily'
 import { resolveAssetUrl } from '~/utils/assets'
 import { parseBlocksHtml, tocFromBlocks } from '~/utils/contentBlocks'
 import { resolveCover } from '~/utils/covers'

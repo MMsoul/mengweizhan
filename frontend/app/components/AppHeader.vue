@@ -9,6 +9,7 @@
       <nav class="main" :class="{ open: navOpen }" aria-label="主导航">
         <NuxtLink to="/" :class="{ active: route.path === '/' }" @click="navOpen = false" @mouseenter="prefetchNav('/')" @focus="prefetchNav('/')">首页</NuxtLink>
         <NuxtLink to="/subject" :class="{ active: route.path.startsWith('/subject') }" @click="navOpen = false" @mouseenter="prefetchNav('/subject')" @focus="prefetchNav('/subject')">专栏</NuxtLink>
+        <NuxtLink to="/daily" :class="{ active: route.path.startsWith('/daily') }" @click="navOpen = false" @mouseenter="prefetchNav('/daily')" @focus="prefetchNav('/daily')">AI日报</NuxtLink>
         <NuxtLink to="/sort" :class="{ active: route.path.startsWith('/sort') }" @click="navOpen = false" @mouseenter="prefetchNav('/sort')" @focus="prefetchNav('/sort')">分类</NuxtLink>
         <NuxtLink to="/tools" :class="{ active: route.path.startsWith('/tools') }" @click="navOpen = false">工具</NuxtLink>
         <NuxtLink to="/about" :class="{ active: route.path.startsWith('/about') }" @click="navOpen = false" @mouseenter="prefetchNav('/about')" @focus="prefetchNav('/about')">关于</NuxtLink>

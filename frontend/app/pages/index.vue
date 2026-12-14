@@ -289,6 +289,8 @@ function currentParams() {
     keyword: keyword.value.trim(),
     page: page.value,
     size: pageSize,
+    // 首页列表隐藏 AI 日报（专属入口在顶栏 + Hero 卡）；搜索时不隐藏，仍可搜到日报
+    excludeDaily: !keyword.value.trim(),
   }
 }
 
@@ -340,11 +342,11 @@ async function loadList() {
 }
 
 function prefetchSort(uid: string) {
-  fetchBlogList({ sortUid: uid, tagUid: '', keyword: keyword.value.trim(), page: 1, size: pageSize }).catch(() => {})
+  fetchBlogList({ sortUid: uid, tagUid: '', keyword: keyword.value.trim(), page: 1, size: pageSize, excludeDaily: !keyword.value.trim() }).catch(() => {})
 }
 
 function prefetchPage(p: number) {
-  fetchBlogList({ sortUid: activeSort.value, tagUid: activeTag.value, keyword: keyword.value.trim(), page: p, size: pageSize }).catch(() => {})
+  fetchBlogList({ sortUid: activeSort.value, tagUid: activeTag.value, keyword: keyword.value.trim(), page: p, size: pageSize, excludeDaily: !keyword.value.trim() }).catch(() => {})
 }
 
 function sortNameOf(uid?: string) { return sorts.value.find(s => s.uid === uid)?.sortName }
