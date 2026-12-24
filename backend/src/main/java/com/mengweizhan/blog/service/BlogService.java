@@ -135,39 +135,27 @@ public class BlogService {
         return this.pictures.findById(b.file_uid).map(p -> p.url).orElse(null);
     }
 
-    public PageResponse<BlogListItem> listBlogs(String sortUid, String tagUid, String keyword, int page, int size, int status) {
+    public PageResponse<BlogListItem> listBlogs(String sortUid, String tagUid, String keyword, int page, int size, int status, boolean excludeDaily) {
         int safePage = Math.max(page, 1);
         int safeSize = Math.min(Math.max(size, 1), 100);
         String kw = keyword == null || keyword.isBlank() ? null : keyword.trim();
         String sUid = sortUid == null || sortUid.isBlank() ? null : sortUid.trim();
-        String tUid = tagUid == null || tagUid.isBlank() ? null : tagUid.trim();
+        // 与旧行为一致：同时传分类与标签时以分类为准
+        String tUid = sUid != null || tagUid == null || tagUid.isBlank() ? null : tagUid.trim();
 
         // 搜索请求组合分散，直接走轻量投影查库；常规分页与分类/标签列表走版本化 Redis 缓存
         if (kw != null) {
-            return this.loadBlogList(sUid, tUid, kw, safePage, safeSize, status);
+            return this.loadBlogList(sUid, tUid, kw, safePage, safeSize, status, excludeDaily);
         }
-        String key = String.format("blog:list:v%s:st=%d:s=%s:t=%s:p=%d:sz=%d",
-                this.cache.version("blogs"), status, sUid == null ? "" : sUid, tUid == null ? "" : tUid, safePage, safeSize);
+        String key = String.format("blog:list:v%s:st=%d:s=%s:t=%s:p=%d:sz=%d:xd=%d",
+                this.cache.version("blogs"), status, sUid == null ? "" : sUid, tUid == null ? "" : tUid, safePage, safeSize, excludeDaily ? 1 : 0);
         return this.cache.getCached(key, new TypeReference<PageResponse<BlogListItem>>() {}, LIST_CACHE_TTL,
-                () -> this.loadBlogList(sUid, tUid, null, safePage, safeSize, status));
+                () -> this.loadBlogList(sUid, tUid, null, safePage, safeSize, status, excludeDaily));
     }
 
-    private PageResponse<BlogListItem> loadBlogList(String sortUid, String tagUid, String kw, int safePage, int safeSize, int status) {
+    private PageResponse<BlogListItem> loadBlogList(String sortUid, String tagUid, String kw, int safePage, int safeSize, int status, boolean excludeDaily) {
         PageRequest pr = PageRequest.of(safePage - 1, safeSize);
-        Page<BlogListItem> result;
-        if (kw != null) {
-            result = sortUid != null
-                    ? this.blogs.findListByStatusAndBlogSortUidAndKeyword(status, sortUid, kw, pr)
-                    : (tagUid != null
-                            ? this.blogs.findListByStatusAndTagUidAndKeyword(status, tagUid, kw, pr)
-                            : this.blogs.findListByStatusAndKeyword(status, kw, pr));
-        } else {
-            result = sortUid != null
-                    ? this.blogs.findListByStatusAndBlogSortUid(status, sortUid, pr)
-                    : (tagUid != null
-                            ? this.blogs.findListByStatusAndTagUid(status, tagUid, pr)
-                            : this.blogs.findListByStatus(status, pr));
-        }
+        Page<BlogListItem> result = this.blogs.findList(status, sortUid, tagUid, kw, excludeDaily, pr);
         List<BlogListItem> rawItems = result.getContent();
         Map<String, String> covers = this.coverUrlsFromFileUids(rawItems.stream().map(BlogListItem::file_uid).collect(Collectors.toList()));
         List<BlogListItem> items = rawItems.stream()

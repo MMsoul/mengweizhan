@@ -72,6 +72,24 @@ extends JpaRepository<Blog, Integer> {
            countQuery="SELECT COUNT(b) FROM Blog b WHERE b.status = :status AND b.tag_uids LIKE CONCAT('%', :tagUid, '%') AND (b.title LIKE CONCAT('%', :keyword, '%') OR b.summary LIKE CONCAT('%', :keyword, '%') OR b.content LIKE CONCAT('%', :keyword, '%'))")
     public Page<BlogListItem> findListByStatusAndTagUidAndKeyword(@Param(value="status") Integer status, @Param(value="tagUid") String tagUid, @Param(value="keyword") String keyword, Pageable pageable);
 
+    // 统一列表查询：分类/标签/关键词均可空；excludeDaily 时按日报标题格式
+    // 「AI 日报 YYYY-MM-DD｜...」在库里排除（与前端 isAiDailyTitle 同口径），
+    // 首页不再需要全量拉取后本地过滤分页。LIKE 中 _ 匹配单个字符（日期位）。
+    String LIST_WHERE = "WHERE b.status = :status "
+            + "AND (:sortUid IS NULL OR b.blog_sort_uid = :sortUid) "
+            + "AND (:tagUid IS NULL OR b.tag_uids LIKE CONCAT('%', :tagUid, '%')) "
+            + "AND (:keyword IS NULL OR (b.title LIKE CONCAT('%', :keyword, '%') OR b.summary LIKE CONCAT('%', :keyword, '%') OR b.content LIKE CONCAT('%', :keyword, '%'))) "
+            + "AND (:excludeDaily = false OR (b.title NOT LIKE 'AI 日报 ____-__-__%' AND b.title NOT LIKE 'AI日报____-__-__%'))";
+
+    @Query(value=LIST_SELECT + LIST_WHERE + " ORDER BY b.sort ASC, b.create_time DESC",
+           countQuery="SELECT COUNT(b) FROM Blog b " + LIST_WHERE)
+    public Page<BlogListItem> findList(@Param(value="status") Integer status,
+                                       @Param(value="sortUid") String sortUid,
+                                       @Param(value="tagUid") String tagUid,
+                                       @Param(value="keyword") String keyword,
+                                       @Param(value="excludeDaily") boolean excludeDaily,
+                                       Pageable pageable);
+
     @Query(value=META_SELECT + "WHERE b.status = 1 AND b.is_publish = 1 ORDER BY b.create_time DESC, b.oid DESC")
     public List<BlogMetaRow> findLightPublishedMeta();
 

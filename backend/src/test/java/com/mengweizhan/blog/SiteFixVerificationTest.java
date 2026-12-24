@@ -138,6 +138,31 @@ class SiteFixVerificationTest {
     }
 
     @Test
+    void excludeDailyFiltersInDatabaseBeforePaging() throws Exception {
+        Blog daily = new Blog();
+        daily.uid = "uid-daily";
+        daily.title = "AI 日报 2026-12-25｜头条一；头条二";
+        daily.summary = "日报摘要";
+        daily.content = "<p>日报正文</p>";
+        daily.status = 1;
+        daily.is_publish = 1;
+        daily.blog_sort_uid = "sort-db";
+        daily.tag_uids = "tag-ai";
+        blogs.save(daily);
+
+        // 不排除时共 4 篇已发布；排除后 3 篇，且分页总数按排除后计
+        mvc.perform(get("/api/blogs").param("status", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total", is(4)));
+        mvc.perform(get("/api/blogs").param("status", "1").param("excludeDaily", "true")
+                        .param("page", "1").param("size", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total", is(3)))
+                .andExpect(jsonPath("$.items.length()", is(2)))
+                .andExpect(jsonPath("$.items[*].title", not(hasItem(containsString("AI 日报")))));
+    }
+
+    @Test
     void keywordCombinedWithSortAndTag() throws Exception {
         mvc.perform(get("/api/blogs").param("status", "1").param("keyword", "MySQL").param("sortUid", "sort-db"))
                 .andExpect(status().isOk())

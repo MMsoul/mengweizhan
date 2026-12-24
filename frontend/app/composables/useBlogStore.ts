@@ -1,5 +1,5 @@
 import type { BlogDetail, BlogListItem, BlogSort, Subject, SubjectBlogItem, Tag } from './useApi'
-import { AI_DAILY_SUBJECT_UID, isAiDailyTitle } from '~/utils/aiDaily'
+import { AI_DAILY_SUBJECT_UID } from '~/utils/aiDaily'
 import { unpackList, useApi } from './useApi'
 
 export interface SiteSummary {
@@ -227,31 +227,15 @@ export function useBlogStore() {
       if (params.sortUid) baseQuery.sortUid = params.sortUid
       if (params.tagUid) baseQuery.tagUid = params.tagUid
       if (params.keyword?.trim()) baseQuery.keyword = params.keyword.trim()
+      // 首页隐藏 AI 日报：后端按标题格式在库里排除后分页，总数与条数都准确，
+      // 不再全量拉取本地过滤（2026-12-25 起，旧后端会忽略此参数）
+      if (params.excludeDaily && !params.keyword?.trim()) baseQuery.excludeDaily = true
 
-      let res: BlogListResult
-      if (params.excludeDaily && !params.keyword?.trim()) {
-        // 首页隐藏 AI 日报：后端分页里日报与深度文混排，逐页过滤会出现条数空洞、
-        // 总数对不上。站内文章量级小（百篇级），全量拉取后过滤再本地分页，
-        // 每页条数与总数都准确；超过单页上限时循环补拉。
-        const all: BlogListItem[] = []
-        let backendTotal = Infinity
-        for (let p = 1; all.length < backendTotal; p++) {
-          const pageRes = unpackList<BlogListItem>(await get('/blogs', { ...baseQuery, page: p, size: 200 }))
-          backendTotal = pageRes.total
-          if (!pageRes.items.length) break
-          all.push(...pageRes.items)
-        }
-        const filtered = all.filter(b => !isAiDailyTitle(b.blogTitle))
-        const size = params.size || 15
-        const start = ((params.page || 1) - 1) * size
-        res = { items: filtered.slice(start, start + size), total: filtered.length }
-      } else {
-        res = unpackList<BlogListItem>(await get('/blogs', {
-          ...baseQuery,
-          page: params.page || 1,
-          size: params.size || 15,
-        }))
-      }
+      const res = unpackList<BlogListItem>(await get('/blogs', {
+        ...baseQuery,
+        page: params.page || 1,
+        size: params.size || 15,
+      }))
       if (import.meta.client) listCache.set(key, { data: res, ts: Date.now() })
       return res
     })
