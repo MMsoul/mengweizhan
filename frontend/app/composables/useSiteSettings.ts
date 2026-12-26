@@ -16,7 +16,7 @@ export function useSiteSettings() {
         summary: '专注技术分享：Java 后端、MySQL、Redis 面试系列，AI 编程工具与建站手记。',
         slogan: '共同学习 · 乐于分享 · 拥抱开源',
         author: '伟伟',
-        record_num: '豫ICP备2023004300号-1',
+        record_num: '豫ICP备2023004300号-3',
       }
     }
     return settings.value
@@ -26,7 +26,7 @@ export function useSiteSettings() {
   const slogan = computed(() => settings.value.slogan || '共同学习 · 乐于分享 · 拥抱开源')
   const summary = computed(() => settings.value.summary || '')
   const author = computed(() => settings.value.author || '伟伟')
-  const recordNum = computed(() => settings.value.record_num || settings.value.recordNum || '豫ICP备2023004300号-1')
+  const recordNum = computed(() => settings.value.record_num || settings.value.recordNum || '豫ICP备2023004300号-3')
 
   return { settings, load, siteName, slogan, summary, author, recordNum }
 }

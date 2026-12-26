@@ -1650,6 +1650,8 @@ footer.site nav { display: flex; flex-wrap: wrap; gap: 6px 20px; }
 footer.site nav a { color: var(--ink-soft); }
 footer.site nav a:hover { color: var(--brand-ink); }
 footer.site .beian { margin: 0; font-size: 12.5px; color: var(--muted); }
+footer.site .beian a { color: inherit; }
+footer.site .beian a:hover { color: var(--brand-ink); text-decoration: underline; }
 
 /* ---- 表单 / 弹窗 ---- */
 .form-row { margin-bottom: 16px; }

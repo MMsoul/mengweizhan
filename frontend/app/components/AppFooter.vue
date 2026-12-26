@@ -15,7 +15,7 @@
           <NuxtLink to="/about">关于</NuxtLink>
         </nav>
       </div>
-      <p class="beian">本站属于个人学习与分享平台<template v-if="recordNum"> · {{ recordNum }}</template></p>
+      <p class="beian">本站属于个人学习与分享平台<template v-if="recordNum"> · <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">{{ recordNum }}</a></template></p>
     </div>
   </footer>
 </template>
