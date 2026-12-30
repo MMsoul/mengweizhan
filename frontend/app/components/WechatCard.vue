@@ -9,9 +9,9 @@
         <h3>梦伟栈</h3>
       </div>
       <p class="wechat-desc">
-        每周两篇，只写自己真跑过、真接进项目的 AI 编程实测、大模型 API 接入与 Java 工程踩坑记录。
+        AI 日报每天送达，后端工程师视角过滤 AI 动态；每周还有 AI 编程与 Java 工程深度文。
       </p>
-      <p class="wechat-tip">微信扫码或搜一搜「梦伟栈」 · 回复 <b>工具</b> 领免费工具箱</p>
+      <p class="wechat-tip">微信扫码关注，或搜一搜「梦伟栈」</p>
     </div>
   </section>
 </template>

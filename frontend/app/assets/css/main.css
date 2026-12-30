@@ -1839,6 +1839,10 @@ body.modal-open { overflow: hidden; }
   margin-top: 20px;
   margin-bottom: 20px;
 }
+.daily-page .wechat-card--wide {
+  margin-top: 20px;
+  margin-bottom: 0;
+}
 .wechat-qr-box {
   flex: 0 0 auto;
   background: #ffffff;

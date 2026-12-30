@@ -34,6 +34,8 @@
           <span class="daily-latest-more">阅读全文 →</span>
         </NuxtLink>
 
+        <WechatCard variant="wide" />
+
         <section v-if="archive.length" class="daily-archive">
           <h2>往期日报</h2>
           <div class="chapter-list">
